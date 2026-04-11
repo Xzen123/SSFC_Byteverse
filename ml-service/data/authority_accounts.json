@@ -1,0 +1,39 @@
+{
+  "ceos": [
+    { "name": "Elon Musk", "handle": "elonmusk", "company": "Tesla", "tickers": ["TSLA"], "credibility": 0.85 },
+    { "name": "Tim Cook", "handle": "tim_cook", "company": "Apple", "tickers": ["AAPL"], "credibility": 0.95 },
+    { "name": "Satya Nadella", "handle": "satyanadella", "company": "Microsoft", "tickers": ["MSFT"], "credibility": 0.93 },
+    { "name": "Jensen Huang", "handle": "jensenhuang", "company": "NVIDIA", "tickers": ["NVDA"], "credibility": 0.90 },
+    { "name": "Andy Jassy", "handle": "ajassy", "company": "Amazon", "tickers": ["AMZN"], "credibility": 0.88 },
+    { "name": "Sundar Pichai", "handle": "sundarpichai", "company": "Google/Alphabet", "tickers": ["GOOGL", "GOOG"], "credibility": 0.90 },
+    { "name": "Mark Zuckerberg", "handle": "zuck", "company": "Meta", "tickers": ["META"], "credibility": 0.80 },
+    { "name": "Sam Altman", "handle": "sama", "company": "OpenAI", "tickers": ["MSFT"], "credibility": 0.78 },
+    { "name": "Warren Buffett", "handle": "warrenbuffett", "company": "Berkshire Hathaway", "tickers": ["BRK-A", "BRK-B"], "credibility": 0.98 },
+    { "name": "Jamie Dimon", "handle": "jamiedimon", "company": "JPMorgan Chase", "tickers": ["JPM"], "credibility": 0.92 },
+    { "name": "Mary Barra", "handle": "marybarra", "company": "GM", "tickers": ["GM"], "credibility": 0.87 },
+    { "name": "Bob Iger", "handle": "robertaiger", "company": "Disney", "tickers": ["DIS"], "credibility": 0.85 }
+  ],
+  "regulatory": [
+    { "name": "SEC", "handle": "sec_news", "type": "regulator", "credibility": 1.0 },
+    { "name": "Federal Reserve", "handle": "federalreserve", "type": "regulator", "credibility": 1.0 },
+    { "name": "Gary Gensler", "handle": "garygensler", "type": "regulator", "credibility": 0.95 },
+    { "name": "Jerome Powell", "handle": "jeromepowell", "type": "official", "credibility": 0.97 },
+    { "name": "Janet Yellen", "handle": "janetsyellen", "type": "official", "credibility": 0.95 },
+    { "name": "FINRA", "handle": "finra", "type": "regulator", "credibility": 0.98 },
+    { "name": "CFTC", "handle": "cftcnews", "type": "regulator", "credibility": 0.98 }
+  ],
+  "official_accounts": [
+    { "name": "Tesla IR", "handle": "teslamotors", "company": "Tesla", "tickers": ["TSLA"], "credibility": 0.90 },
+    { "name": "Apple Newsroom", "handle": "apple", "company": "Apple", "tickers": ["AAPL"], "credibility": 0.95 },
+    { "name": "Microsoft News", "handle": "microsoft", "company": "Microsoft", "tickers": ["MSFT"], "credibility": 0.95 },
+    { "name": "NVIDIA Official", "handle": "nvidia", "company": "NVIDIA", "tickers": ["NVDA"], "credibility": 0.90 },
+    { "name": "Amazon News", "handle": "amazonnews", "company": "Amazon", "tickers": ["AMZN"], "credibility": 0.90 },
+    { "name": "Goldman Sachs", "handle": "goldmansachs", "company": "Goldman Sachs", "tickers": ["GS"], "credibility": 0.92 },
+    { "name": "JPMorgan Chase", "handle": "jpmorgan", "company": "JPMorgan", "tickers": ["JPM"], "credibility": 0.92 }
+  ],
+  "keywords": {
+    "high_impact": ["earnings", "revenue", "profit", "loss", "guidance", "acquisition", "merger", "layoff", "CEO", "quarterly", "annual", "dividend", "stock split", "buyback", "FDA approval", "partnership"],
+    "sentiment_boosters": ["record", "breakthrough", "exceeds", "surpasses", "beats", "strong", "growth", "innovation"],
+    "sentiment_dampeners": ["miss", "below", "weak", "decline", "loss", "investigation", "lawsuit", "recall", "fine"]
+  }
+}

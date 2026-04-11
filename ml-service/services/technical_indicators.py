@@ -1,6 +1,7 @@
 """
-Technical Indicators Service
-Computes RSI, Moving Averages, Volume Trend from OHLCV data
+Technical Indicators Service — Enhanced
+Computes RSI, MACD, Bollinger Bands, Stochastic, OBV, Moving Averages
+and Volume Trend from OHLCV data.
 """
 
 import pandas as pd
@@ -10,83 +11,245 @@ from typing import List, Dict
 
 def compute_indicators(price_history: List[Dict]) -> Dict:
     """
-    Compute RSI, MA10, MA50, Volume Trend from price history.
-    Returns a dict of indicator values and signals.
+    Compute full technical indicator suite from OHLCV price history.
+    Returns a dict of indicator values, signals, and a composite momentum_score.
     """
     if len(price_history) < 10:
         return _empty_indicators()
 
     df = pd.DataFrame(price_history)
     df["close"] = pd.to_numeric(df["close"], errors="coerce")
-    df["volume"] = pd.to_numeric(df["volume"], errors="coerce")
-    df = df.dropna(subset=["close"])
+    df["high"] = pd.to_numeric(df.get("high", df["close"]), errors="coerce")
+    df["low"] = pd.to_numeric(df.get("low", df["close"]), errors="coerce")
+    df["volume"] = pd.to_numeric(df["volume"], errors="coerce").fillna(0)
+    df = df.dropna(subset=["close"]).reset_index(drop=True)
 
     closes = df["close"]
+    highs = df["high"] if "high" in df.columns else closes
+    lows = df["low"] if "low" in df.columns else closes
     volumes = df["volume"]
 
-    # ── RSI (14-period) ──────────────────────────────────────────────────────
+    n = len(closes)
+
+    # ── RSI (14-period) ───────────────────────────────────────────────────────
     rsi = _compute_rsi(closes, period=14)
     rsi_signal = _rsi_signal(rsi)
 
-    # ── Moving Averages ───────────────────────────────────────────────────────
-    ma10 = closes.rolling(window=min(10, len(closes))).mean().iloc[-1]
-    ma50 = closes.rolling(window=min(50, len(closes))).mean().iloc[-1]
-    current_price = closes.iloc[-1]
+    # ── Moving Averages ────────────────────────────────────────────────────────
+    ma10 = float(closes.rolling(window=min(10, n)).mean().iloc[-1])
+    ma50 = float(closes.rolling(window=min(50, n)).mean().iloc[-1])
+    current_price = float(closes.iloc[-1])
 
-    ma_signal = "BULLISH" if current_price > ma10 > ma50 else (
-        "BEARISH" if current_price < ma10 < ma50 else "NEUTRAL"
-    )
+    if current_price > ma10 > ma50:
+        ma_signal = "BULLISH"
+    elif current_price < ma10 < ma50:
+        ma_signal = "BEARISH"
+    else:
+        ma_signal = "NEUTRAL"
 
-    # ── Volume Trend ──────────────────────────────────────────────────────────
-    recent_vol = volumes.iloc[-5:].mean() if len(volumes) >= 5 else volumes.mean()
-    avg_vol = volumes.mean()
-    vol_ratio = round(float(recent_vol / avg_vol), 2) if avg_vol > 0 else 1.0
+    # ── MACD (12/26/9 EMA) ────────────────────────────────────────────────────
+    macd_line, signal_line, macd_hist = _compute_macd(closes)
+    macd_crossover = "BULLISH" if macd_hist > 0 else ("BEARISH" if macd_hist < 0 else "NEUTRAL")
+
+    # ── Bollinger Bands (20-period, 2σ) ───────────────────────────────────────
+    bb_upper, bb_mid, bb_lower, bb_pct_b = _compute_bollinger(closes, window=min(20, n))
+    if bb_pct_b < 0.2:
+        bb_signal = "OVERSOLD"      # near lower band → potential bounce
+    elif bb_pct_b > 0.8:
+        bb_signal = "OVERBOUGHT"    # near upper band → potential reversal
+    else:
+        bb_signal = "NEUTRAL"
+
+    # ── Stochastic Oscillator (14/3) ──────────────────────────────────────────
+    stoch_k, stoch_d = _compute_stochastic(highs, lows, closes, k_period=min(14, n), d_period=3)
+    if stoch_k < 20:
+        stoch_signal = "OVERSOLD"
+    elif stoch_k > 80:
+        stoch_signal = "OVERBOUGHT"
+    else:
+        stoch_signal = "NEUTRAL"
+
+    # ── OBV (On-Balance Volume) ────────────────────────────────────────────────
+    obv_trend = _compute_obv_trend(closes, volumes)
+
+    # ── Volume Trend ───────────────────────────────────────────────────────────
+    recent_vol = float(volumes.iloc[-5:].mean()) if n >= 5 else float(volumes.mean())
+    avg_vol = float(volumes.mean())
+    vol_ratio = round(recent_vol / avg_vol, 2) if avg_vol > 0 else 1.0
     vol_trend = "HIGH" if vol_ratio > 1.3 else ("LOW" if vol_ratio < 0.7 else "NORMAL")
 
-    # ── Momentum Score (-1 to +1) ─────────────────────────────────────────────
+    # ── Composite Momentum Score (-1 to +1) ────────────────────────────────────
     momentum = 0.0
-    if rsi_signal == "OVERBOUGHT":
-        momentum -= 0.3
-    elif rsi_signal == "OVERSOLD":
-        momentum += 0.3
 
+    # RSI contribution (weight 0.15)
+    if rsi_signal == "OVERSOLD":
+        momentum += 0.15
+    elif rsi_signal == "OVERBOUGHT":
+        momentum -= 0.15
+
+    # MA contribution (weight 0.25)
     if ma_signal == "BULLISH":
-        momentum += 0.4
+        momentum += 0.25
     elif ma_signal == "BEARISH":
-        momentum -= 0.4
+        momentum -= 0.25
 
+    # MACD contribution (weight 0.25) — scaled by histogram magnitude
+    macd_strength = float(np.clip(macd_hist * 50, -0.25, 0.25))
+    momentum += macd_strength
+
+    # Bollinger contribution (weight 0.15)
+    if bb_signal == "OVERSOLD":
+        momentum += 0.15
+    elif bb_signal == "OVERBOUGHT":
+        momentum -= 0.15
+
+    # Stochastic contribution (weight 0.10)
+    if stoch_signal == "OVERSOLD":
+        momentum += 0.10
+    elif stoch_signal == "OVERBOUGHT":
+        momentum -= 0.10
+
+    # OBV trend contribution (weight 0.10)
+    if obv_trend == "RISING":
+        momentum += 0.10
+    elif obv_trend == "FALLING":
+        momentum -= 0.10
+
+    # Volume amplifier
     if vol_trend == "HIGH":
-        momentum += 0.15 if ma_signal == "BULLISH" else -0.15
+        momentum *= 1.2
 
-    # Price momentum (last 5 candles)
-    if len(closes) >= 5:
-        price_change_5 = (closes.iloc[-1] - closes.iloc[-6]) / closes.iloc[-6] if len(closes) > 5 else 0
-        momentum += np.clip(price_change_5 * 10, -0.3, 0.3)
+    # Short-term price momentum (last 5 candles, weight 0.15)
+    if n >= 6:
+        price_change_5 = (float(closes.iloc[-1]) - float(closes.iloc[-6])) / float(closes.iloc[-6])
+        momentum += float(np.clip(price_change_5 * 8, -0.15, 0.15))
+
+    momentum_score = round(float(np.clip(momentum, -1.0, 1.0)), 4)
 
     return {
-        "rsi": round(float(rsi), 2),
+        # Core
+        "rsi": round(rsi, 2),
         "rsi_signal": rsi_signal,
-        "ma10": round(float(ma10), 4),
-        "ma50": round(float(ma50), 4),
-        "current_price": round(float(current_price), 4),
+        "ma10": round(ma10, 4),
+        "ma50": round(ma50, 4),
+        "current_price": round(current_price, 4),
         "ma_signal": ma_signal,
         "volume_ratio": vol_ratio,
         "volume_trend": vol_trend,
-        "momentum_score": round(float(np.clip(momentum, -1.0, 1.0)), 4),
+        "momentum_score": momentum_score,
+        # MACD
+        "macd": {
+            "macd_line": round(float(macd_line), 4),
+            "signal_line": round(float(signal_line), 4),
+            "histogram": round(float(macd_hist), 4),
+            "crossover": macd_crossover,
+        },
+        # Bollinger Bands
+        "bollinger_bands": {
+            "upper": round(float(bb_upper), 4),
+            "middle": round(float(bb_mid), 4),
+            "lower": round(float(bb_lower), 4),
+            "pct_b": round(float(bb_pct_b), 4),
+            "signal": bb_signal,
+        },
+        # Stochastic
+        "stochastic": {
+            "k": round(float(stoch_k), 2),
+            "d": round(float(stoch_d), 2),
+            "signal": stoch_signal,
+        },
+        # OBV
+        "obv_trend": obv_trend,
     }
 
 
-def _compute_rsi(series: pd.Series, period: int = 14) -> float:
-    """Compute RSI for the last value in the series."""
-    if len(series) < period + 1:
-        return 50.0  # Neutral default
+# ── Indicator Computations ─────────────────────────────────────────────────────
 
+def _compute_rsi(series: pd.Series, period: int = 14) -> float:
+    if len(series) < period + 1:
+        return 50.0
     delta = series.diff()
     gain = delta.clip(lower=0).rolling(window=period).mean()
     loss = (-delta.clip(upper=0)).rolling(window=period).mean()
     rs = gain / loss.replace(0, np.nan)
     rsi = 100 - (100 / (1 + rs))
-    return float(rsi.iloc[-1]) if not pd.isna(rsi.iloc[-1]) else 50.0
+    val = rsi.iloc[-1]
+    return float(val) if not pd.isna(val) else 50.0
+
+
+def _compute_macd(closes: pd.Series, fast: int = 12, slow: int = 26, signal: int = 9):
+    """Returns (macd_line, signal_line, histogram) for latest candle."""
+    n = len(closes)
+    fast = min(fast, n)
+    slow = min(slow, n)
+    signal = min(signal, n)
+
+    ema_fast = closes.ewm(span=fast, adjust=False).mean()
+    ema_slow = closes.ewm(span=slow, adjust=False).mean()
+    macd_line = ema_fast - ema_slow
+    signal_line = macd_line.ewm(span=signal, adjust=False).mean()
+    histogram = macd_line - signal_line
+
+    return float(macd_line.iloc[-1]), float(signal_line.iloc[-1]), float(histogram.iloc[-1])
+
+
+def _compute_bollinger(closes: pd.Series, window: int = 20, num_std: float = 2.0):
+    """Returns (upper, middle, lower, %B) for latest candle."""
+    rolling_mean = closes.rolling(window=window).mean()
+    rolling_std = closes.rolling(window=window).std()
+
+    upper = rolling_mean + (rolling_std * num_std)
+    lower = rolling_mean - (rolling_std * num_std)
+
+    u = float(upper.iloc[-1]) if not pd.isna(upper.iloc[-1]) else float(closes.iloc[-1]) * 1.02
+    m = float(rolling_mean.iloc[-1]) if not pd.isna(rolling_mean.iloc[-1]) else float(closes.iloc[-1])
+    l = float(lower.iloc[-1]) if not pd.isna(lower.iloc[-1]) else float(closes.iloc[-1]) * 0.98
+    price = float(closes.iloc[-1])
+
+    band_width = u - l
+    pct_b = (price - l) / band_width if band_width > 0 else 0.5
+    pct_b = float(np.clip(pct_b, 0.0, 1.0))
+
+    return u, m, l, pct_b
+
+
+def _compute_stochastic(highs: pd.Series, lows: pd.Series, closes: pd.Series,
+                         k_period: int = 14, d_period: int = 3):
+    """Returns (fast %K, %D) for latest candle."""
+    lowest_low = lows.rolling(window=k_period).min()
+    highest_high = highs.rolling(window=k_period).max()
+    denom = highest_high - lowest_low
+
+    stoch_k = 100 * (closes - lowest_low) / denom.replace(0, np.nan)
+    stoch_k = stoch_k.fillna(50)
+    stoch_d = stoch_k.rolling(window=d_period).mean()
+
+    k = float(stoch_k.iloc[-1]) if not pd.isna(stoch_k.iloc[-1]) else 50.0
+    d = float(stoch_d.iloc[-1]) if not pd.isna(stoch_d.iloc[-1]) else 50.0
+    return k, d
+
+
+def _compute_obv_trend(closes: pd.Series, volumes: pd.Series) -> str:
+    """Compute OBV and return trend: RISING / FALLING / NEUTRAL."""
+    obv = [0.0]
+    for i in range(1, len(closes)):
+        if closes.iloc[i] > closes.iloc[i - 1]:
+            obv.append(obv[-1] + float(volumes.iloc[i]))
+        elif closes.iloc[i] < closes.iloc[i - 1]:
+            obv.append(obv[-1] - float(volumes.iloc[i]))
+        else:
+            obv.append(obv[-1])
+
+    if len(obv) < 5:
+        return "NEUTRAL"
+
+    recent_obv = obv[-5:]
+    slope = (recent_obv[-1] - recent_obv[0]) / (abs(recent_obv[0]) + 1)
+    if slope > 0.02:
+        return "RISING"
+    elif slope < -0.02:
+        return "FALLING"
+    return "NEUTRAL"
 
 
 def _rsi_signal(rsi: float) -> str:
@@ -108,4 +271,8 @@ def _empty_indicators() -> Dict:
         "volume_ratio": 1.0,
         "volume_trend": "NORMAL",
         "momentum_score": 0.0,
+        "macd": {"macd_line": 0.0, "signal_line": 0.0, "histogram": 0.0, "crossover": "NEUTRAL"},
+        "bollinger_bands": {"upper": 0.0, "middle": 0.0, "lower": 0.0, "pct_b": 0.5, "signal": "NEUTRAL"},
+        "stochastic": {"k": 50.0, "d": 50.0, "signal": "NEUTRAL"},
+        "obv_trend": "NEUTRAL",
     }

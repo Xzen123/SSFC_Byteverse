@@ -1,6 +1,6 @@
 """
-Stock Data Fetcher — yfinance integration
-Fetches OHLCV data and computes basic statistics
+Stock Data Fetcher — Enhanced yfinance integration
+Fetches OHLCV data, richer fundamentals, and computes basic stats.
 """
 
 import yfinance as yf
@@ -13,7 +13,7 @@ import json
 def fetch_stock_data(ticker: str, period: str = "5d", interval: str = "1h") -> dict:
     """
     Fetch stock data from yfinance.
-    Returns price history, current price, and basic stats.
+    Returns price history, current price, fundamentals, and basic stats.
     Falls back to sample data if API fails.
     """
     try:
@@ -35,17 +35,31 @@ def fetch_stock_data(ticker: str, period: str = "5d", interval: str = "1h") -> d
                 "volume": int(row["Volume"]),
             })
 
+        # ── Rich Fundamentals ────────────────────────────────────────────────
         info = {}
         try:
-            raw_info = stock.info
+            raw = stock.info
+            current_price = price_history[-1]["close"] if price_history else 0
             info = {
-                "name": raw_info.get("longName", ticker),
-                "sector": raw_info.get("sector", "N/A"),
-                "market_cap": raw_info.get("marketCap", 0),
-                "pe_ratio": raw_info.get("trailingPE", None),
-                "52w_high": raw_info.get("fiftyTwoWeekHigh", None),
-                "52w_low": raw_info.get("fiftyTwoWeekLow", None),
-                "avg_volume": raw_info.get("averageVolume", None),
+                "name": raw.get("longName", ticker),
+                "sector": raw.get("sector", "N/A"),
+                "industry": raw.get("industry", "N/A"),
+                "market_cap": raw.get("marketCap", 0),
+                "pe_ratio": raw.get("trailingPE"),
+                "forward_pe": raw.get("forwardPE"),
+                "eps": raw.get("trailingEps"),
+                "revenue_growth": raw.get("revenueGrowth"),
+                "earnings_growth": raw.get("earningsGrowth"),
+                "profit_margins": raw.get("profitMargins"),
+                "debt_to_equity": raw.get("debtToEquity"),
+                "beta": raw.get("beta"),
+                "52w_high": raw.get("fiftyTwoWeekHigh"),
+                "52w_low": raw.get("fiftyTwoWeekLow"),
+                "avg_volume": raw.get("averageVolume"),
+                "dividend_yield": raw.get("dividendYield"),
+                "current_price": current_price,
+                "short_ratio": raw.get("shortRatio"),  # high short ratio = bearish pressure
+                "analyst_target": raw.get("targetMeanPrice"),  # analyst consensus
             }
         except Exception:
             info = {"name": ticker, "sector": "N/A"}
@@ -74,9 +88,10 @@ def fetch_stock_data(ticker: str, period: str = "5d", interval: str = "1h") -> d
 def _get_sample_stock_data(ticker: str) -> dict:
     """Return synthetic sample data as fallback."""
     import random
-    base_price = {"AAPL": 175.0, "TSLA": 250.0, "MSFT": 380.0, "NVDA": 600.0, "AMZN": 185.0}.get(
-        ticker.upper(), 100.0
-    )
+    base_price = {
+        "AAPL": 175.0, "TSLA": 250.0, "MSFT": 380.0,
+        "NVDA": 600.0, "AMZN": 185.0
+    }.get(ticker.upper(), 100.0)
 
     price_history = []
     now = datetime.utcnow()
@@ -105,7 +120,13 @@ def _get_sample_stock_data(ticker: str) -> dict:
         "change": change,
         "change_pct": round((change / prev) * 100, 2),
         "price_history": price_history,
-        "info": {"name": f"{ticker.upper()} Corp", "sector": "Technology"},
+        "info": {
+            "name": f"{ticker.upper()} Corp",
+            "sector": "Technology",
+            "pe_ratio": 25.0,
+            "beta": 1.2,
+            "current_price": current,
+        },
         "fetched_at": datetime.utcnow().isoformat(),
         "source": "sample_data",
     }

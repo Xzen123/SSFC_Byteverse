@@ -62,10 +62,10 @@ function CausalityTimeline({ result }) {
   const score     = causality.causality_score  || 0;
   const sig       = causality.significant      || false;
 
-  // Build timeline entries from top-scored posts
+  // Build timeline entries from top-scored posts (use sentiment composite_score)
   const sorted = [...posts]
-    .filter((p) => p.score > 0)
-    .sort((a, b) => b.score - a.score)
+    .filter((p) => Math.abs(p.sentiment?.composite_score ?? 0) > 0.01)
+    .sort((a, b) => Math.abs(b.sentiment?.composite_score ?? 0) - Math.abs(a.sentiment?.composite_score ?? 0))
     .slice(0, 8);
 
   if (sorted.length === 0) {
@@ -125,7 +125,7 @@ function CausalityTimeline({ result }) {
 
       {/* Posts */}
       {sorted.map((post, i) => {
-        const impact  = post.score || 0;
+        const impact  = post.sentiment?.composite_score ?? 0;
         const isPos   = impact >= 0;
         const ts      = post.published_at || post.timestamp || "";
         let timeLabel = "—";
@@ -189,45 +189,7 @@ function Accordion({ title, icon: Icon, children, defaultOpen = false }) {
   );
 }
 
-/* ── Mock SHAP data (shown before first live run) ── */
-const MOCK_SHAP = {
-  "1h": [
-    { feature: "Sentiment Score",    value:  0.412 },
-    { feature: "Ultimatum Signal",   value:  0.288 },
-    { feature: "RSI Momentum",       value:  0.195 },
-    { feature: "Causality Score",    value:  0.167 },
-    { feature: "Bot Activity",       value: -0.143 },
-    { feature: "MACD Signal",        value:  0.122 },
-    { feature: "Volume Anomaly",     value: -0.098 },
-    { feature: "Noise Ratio",        value: -0.087 },
-    { feature: "Agreement Ratio",    value:  0.076 },
-    { feature: "Geopolitical Risk",  value: -0.054 },
-  ],
-  "4h": [
-    { feature: "Fundamentals Score", value:  0.381 },
-    { feature: "Causality Score",    value:  0.254 },
-    { feature: "RSI Momentum",       value:  0.188 },
-    { feature: "Volume Ratio",       value:  0.141 },
-    { feature: "MACD Signal",        value: -0.109 },
-    { feature: "Sentiment Score",    value:  0.096 },
-    { feature: "Noise Ratio",        value: -0.079 },
-    { feature: "Beta",               value: -0.063 },
-    { feature: "MA Signal",          value:  0.048 },
-    { feature: "Hour Sin",           value: -0.037 },
-  ],
-  "24h": [
-    { feature: "Risk Tier",          value:  0.447 },
-    { feature: "Noise Score",        value:  0.312 },
-    { feature: "Momentum Score",     value:  0.241 },
-    { feature: "Beta",               value: -0.198 },
-    { feature: "Volume Ratio",       value:  0.163 },
-    { feature: "Fundamentals Score", value: -0.134 },
-    { feature: "RSI Momentum",       value: -0.118 },
-    { feature: "Dow Sin",            value:  0.089 },
-    { feature: "Causality Score",    value:  0.072 },
-    { feature: "Sentiment Score",    value:  0.051 },
-  ],
-};
+// MOCK_SHAP removed — Analytics page only shows live data from the prediction pipeline.
 
 /* Pretty-print snake_case feature names */
 function humanize(name) {
@@ -267,28 +229,26 @@ export default function AnalyticsPage() {
     }
   };
 
-  // ── SHAP data path ──────────────────────────────────────────────────
+  // ── SHAP data path ──────────────────────────────────────────────────────────────────────────────
   // API response: result.predictions[tf].shap.shap_values = { feature: value, ... }
-  // We convert to [{feature, value}] sorted by |SHAP| descending
+  // We convert to [{feature, value}] sorted by |SHAP| descending. No dummy data shown.
   const liveShapObj = result?.predictions?.[timeframe]?.shap?.shap_values;
-  const shap = liveShapObj
-    ? parseShapValues(liveShapObj)
-    : (MOCK_SHAP[timeframe] || []);
+  const shap = liveShapObj ? parseShapValues(liveShapObj) : [];
   const isLive = Boolean(liveShapObj);
   const maxShap = shap.length ? Math.max(...shap.map(s => Math.abs(s.value))) : 1;
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="section-gap animate-fade-in">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="page-header flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Deep Analytics</h1>
-          <p className="text-sm text-gray-400 mt-0.5">SHAP feature importance · Granger causality timeline · Model internals</p>
+          <h1>Deep Analytics</h1>
+          <p>SHAP feature importance · Granger causality timeline · Model internals</p>
         </div>
         <div className="flex items-center gap-3">
           <input
-            className="input-field w-36"
-            placeholder="Ticker (AAPL)"
+            className="input-field w-40"
+            placeholder="Ticker (TSLA)"
             value={ticker}
             onChange={e => setTicker(e.target.value.toUpperCase())}
             onKeyDown={e => e.key === "Enter" && run()}
@@ -301,30 +261,33 @@ export default function AnalyticsPage() {
       </div>
 
       {error && (
-        <div className="card p-4 border-red-500/20 flex items-center gap-3 text-red-400">
-          <AlertCircle className="w-4 h-4 flex-shrink-0" />
-          <p className="text-sm">{error}</p>
+        <div className="error-banner">
+          <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-400" />
+          <p className="text-sm text-red-400">{error}</p>
         </div>
       )}
 
       {/* SHAP explanation */}
       <Accordion title="SHAP Feature Importance" icon={Brain} defaultOpen>
-        <div className="flex items-center justify-between mb-4">
-          <p className="text-sm text-gray-400">
+        <div className="flex items-center justify-between mb-5">
+          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
             {isLive
-              ? <span>Live SHAP (TreeExplainer) for <span className="text-blue-300 font-mono">{ticker}</span> · {timeframe}</span>
-              : "Demo values — run analysis for live results"}
+              ? <span>Live SHAP (TreeExplainer) for <span style={{ color: "var(--text-primary)" }} className="font-mono">{ticker}</span> · {timeframe}</span>
+              : result
+                ? <span className="text-amber-400">No SHAP values returned for this timeframe.</span>
+                : "Enter a ticker above and click Analyze to see live SHAP feature importance."}
           </p>
           <div className="flex gap-1">
             {["1h", "4h", "24h"].map(tf => (
               <button
                 key={tf}
                 onClick={() => setTimeframe(tf)}
-                className={`px-3 py-1 text-xs font-mono rounded-lg transition-all ${
+                className={`px-3 py-1.5 text-xs font-mono rounded-lg transition-all ${
                   timeframe === tf
-                    ? "bg-blue-600/30 text-blue-300 border border-blue-500/30"
-                    : "text-gray-500 hover:text-gray-300"
+                    ? "bg-blue-600/25 text-blue-300 border border-blue-500/30"
+                    : "hover:text-gray-300"
                 }`}
+                style={timeframe !== tf ? { color: "var(--text-muted)" } : {}}
               >
                 {tf}
               </button>
@@ -396,7 +359,7 @@ export default function AnalyticsPage() {
                 ["Model Used",        result?.model_used || "XGBoost (18-feature)"],
                 ["Feature Vector",    "18 dimensions"],
                 ["Timeframes",        "1h · 4h · 24h"],
-                ["Confidence Index",  result ? `${(result.confidence_fusion_index?.overall_cfi * 100)?.toFixed(0)}%` : "—"],
+                ["Confidence Index",  result?.confidence_fusion_index?.score != null ? `${result.confidence_fusion_index.score.toFixed(1)} / 100` : "—"],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between items-center py-1.5 border-b border-white/5">
                   <span className="text-xs text-gray-400">{k}</span>

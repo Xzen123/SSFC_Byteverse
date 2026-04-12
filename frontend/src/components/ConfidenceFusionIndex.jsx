@@ -168,10 +168,11 @@ export default function ConfidenceFusionIndex({ cfi = null }) {
   const tier  = cfi.reliability_tier || "Unknown";
 
   const gradeColor =
-    grade === "A" ? "#22c55e" :
-    grade === "B" ? "#84cc16" :
-    grade === "C" ? "#eab308" :
-    grade === "D" ? "#f97316" : "#ef4444";
+    grade === "A+" ? "#22c55e" :
+    grade === "A"  ? "#4ade80" :
+    grade === "B"  ? "#84cc16" :
+    grade === "C"  ? "#eab308" :
+    grade === "D"  ? "#f97316" : "#ef4444";
 
   const SIGNALS = [
     { key: "nlp_score",         label: "NLP Signal",        icon: MessageSquare, color: "#60a5fa" },
@@ -280,6 +281,13 @@ export default function ConfidenceFusionIndex({ cfi = null }) {
                 <span className="text-xs font-mono font-bold text-white">{( score + (cfi.total_penalty ?? 0) - (cfi.regime_bonus ?? 0) - (cfi.bayesian_prior ?? 0) ).toFixed(1)}</span>
             </div>
             
+            {(cfi.consensus_bonus ?? 0) > 0 && (
+              <div className="flex justify-between items-center px-2 py-1 border-l-2 border-purple-500 ml-1">
+                  <span className="text-[10px] text-purple-400">+ Multi-TF Consensus</span>
+                  <span className="text-[10px] font-mono text-purple-400">+{(cfi.consensus_bonus).toFixed(1)}</span>
+              </div>
+            )}
+
             {(cfi.regime_bonus ?? 0) > 0 && (
               <div className="flex justify-between items-center px-2 py-1 border-l-2 border-emerald-500 ml-1">
                   <span className="text-[10px] text-emerald-500">+ Regime Tailwinds</span>
@@ -318,7 +326,7 @@ export default function ConfidenceFusionIndex({ cfi = null }) {
       {/* Formula footer */}
       <div className="px-5 pb-3 border-t border-white/5 pt-2 mt-auto">
         <p className="text-[9px] text-gray-700 font-mono text-center">
-          CFI = (NLP×0.22 + Cred×0.20 + Causal×0.18 + Div×0.10 + Vol×0.10 + Noise×0.10 + Agree×0.10) − Penalties
+          CFI = NLP×0.22 + Cred×0.18 + Causal×0.16 + Vol×0.12 + Agree×0.12 + Div×0.10 + Purity×0.10 − Penalties
         </p>
       </div>
     </div>

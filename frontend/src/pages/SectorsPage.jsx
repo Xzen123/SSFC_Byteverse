@@ -91,16 +91,16 @@ export default function SectorsPage() {
   const BEAR = sectors.filter((s) => s.prediction === "BEARISH").length;
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="section-gap animate-fade-in">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="page-header flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Sector Intelligence</h1>
-          <p className="text-sm text-gray-400 mt-0.5">
-            SSFC sentiment-weighted geopolitical impact by industry sector · Live ML data
+          <h1>Sector Intelligence</h1>
+          <p>
+            GVC sentiment-weighted geopolitical impact by industry sector · Live ML data
           </p>
         </div>
-        <button onClick={refresh} className="btn-ghost text-sm" disabled={loading}>
+        <button onClick={refresh} className="btn-ghost" disabled={loading}>
           <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           {loading ? "Refreshing…" : "Refresh"}
         </button>
@@ -108,11 +108,11 @@ export default function SectorsPage() {
 
       {/* Error */}
       {error && (
-        <div className="card p-4 border-red-500/20 flex items-center gap-3 text-red-400">
-          <AlertCircle className="w-4 h-4 flex-shrink-0" />
+        <div className="error-banner">
+          <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-400" />
           <div>
-            <p className="text-sm font-semibold">Failed to fetch sector data</p>
-            <p className="text-xs opacity-70">{error}</p>
+            <p className="text-sm font-semibold text-red-400">Failed to fetch sector data</p>
+            <p className="text-xs text-red-400/70">{error}</p>
           </div>
           <button
             onClick={refresh}

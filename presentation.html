@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GVC Intelligence Engine – Presentation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #050b18;
+      --surface: #0d1a2e;
+      --surface2: #112240;
+      --accent: #00d4ff;
+      --accent2: #7c3aed;
+      --accent3: #10b981;
+      --warn: #f59e0b;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --border: rgba(0,212,255,0.18);
+      --glow: 0 0 40px rgba(0,212,255,0.25);
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+    }
+
+    /* ── SLIDE CONTAINER ── */
+    #deck {
+      width: 100vw; height: 100vh;
+      position: relative;
+    }
+
+    .slide {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      justify-content: center; align-items: center;
+      padding: 3rem 5rem;
+      opacity: 0;
+      transform: translateX(60px);
+      transition: opacity .55s cubic-bezier(.4,0,.2,1), transform .55s cubic-bezier(.4,0,.2,1);
+      pointer-events: none;
+    }
+    .slide.active {
+      opacity: 1; transform: translateX(0);
+      pointer-events: all;
+    }
+    .slide.exit {
+      opacity: 0; transform: translateX(-60px);
+      pointer-events: none;
+    }
+
+    /* ── AMBIENT BACKGROUND BLOBS ── */
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: .35;
+      pointer-events: none;
+      animation: drift 12s ease-in-out infinite alternate;
+    }
+    .blob1 { width:600px; height:600px; background:var(--accent2); top:-150px; left:-150px; animation-delay: 0s; }
+    .blob2 { width:500px; height:500px; background:var(--accent); bottom:-100px; right:-100px; animation-delay: -4s; }
+    .blob3 { width:400px; height:400px; background:var(--accent3); bottom:20%; left:40%; animation-delay: -8s; }
+    @keyframes drift {
+      from { transform: translate(0,0) scale(1); }
+      to   { transform: translate(30px,20px) scale(1.08); }
+    }
+
+    /* ── NAV ── */
+    #nav {
+      position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 1rem; align-items: center; z-index: 100;
+      background: rgba(13,26,46,.8);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: .6rem 1.4rem;
+      backdrop-filter: blur(12px);
+    }
+    #nav button {
+      background: none; border: none; cursor: pointer;
+      color: var(--accent); font-size: 1.3rem;
+      transition: color .2s, transform .2s;
+    }
+    #nav button:hover { color: #fff; transform: scale(1.2); }
+    #counter {
+      font-size: .8rem; color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      min-width: 60px; text-align: center;
+    }
+    #progressBar {
+      position: fixed; top: 0; left: 0;
+      height: 3px; background: linear-gradient(90deg, var(--accent2), var(--accent));
+      transition: width .4s ease;
+      z-index: 200;
+    }
+
+    /* ── DOTS ── */
+    #dots {
+      position: fixed; right: 1.5rem; top: 50%; transform: translateY(-50%);
+      display: flex; flex-direction: column; gap: .5rem; z-index: 100;
+    }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--muted); cursor: pointer;
+      transition: background .2s, transform .2s;
+    }
+    .dot.active { background: var(--accent); transform: scale(1.4); }
+
+    /* ── COMMON SLIDE ELEMENTS ── */
+    .kicker {
+      font-size: .75rem; font-weight: 700; letter-spacing: .18em;
+      text-transform: uppercase; color: var(--accent);
+      margin-bottom: .8rem;
+    }
+    h1.title {
+      font-size: clamp(2.4rem, 5vw, 4rem);
+      font-weight: 900; line-height: 1.1;
+      background: linear-gradient(135deg, #fff 30%, var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-align: center;
+    }
+    h2.section-title {
+      font-size: clamp(1.6rem, 3vw, 2.4rem);
+      font-weight: 800;
+      background: linear-gradient(135deg, #fff 40%, var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 2rem;
+      text-align: center;
+    }
+    .subtitle {
+      font-size: 1.05rem; color: var(--muted); text-align: center;
+      max-width: 650px; line-height: 1.7;
+      margin-top: .8rem;
+    }
+
+    /* ── CARDS ── */
+    .card-grid {
+      display: grid; gap: 1.2rem;
+      width: 100%; max-width: 960px;
+    }
+    .card-grid.cols-3 { grid-template-columns: repeat(3,1fr); }
+    .card-grid.cols-2 { grid-template-columns: repeat(2,1fr); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.4rem;
+      position: relative;
+      overflow: hidden;
+      transition: transform .25s, box-shadow .25s;
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--glow);
+    }
+    .card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+    }
+    .card-icon { font-size: 2rem; margin-bottom: .6rem; }
+    .card h3 { font-size: 1rem; font-weight: 700; margin-bottom: .4rem; color: #fff; }
+    .card p  { font-size: .85rem; color: var(--muted); line-height: 1.6; }
+
+    /* ── TECH STACK PILLS ── */
+    .pill-row {
+      display: flex; flex-wrap: wrap; gap: .6rem;
+      justify-content: center; margin-top: 1.2rem;
+    }
+    .pill {
+      font-size: .78rem; font-weight: 600;
+      padding: .35rem .9rem; border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* ── FLOW DIAGRAM ── */
+    .flow {
+      display: flex; align-items: center; gap: 0;
+      max-width: 900px; width: 100%;
+      flex-wrap: wrap; justify-content: center;
+    }
+    .flow-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: .8rem 1.1rem;
+      font-size: .82rem; font-weight: 600;
+      color: #fff; text-align: center;
+      min-width: 110px;
+      position: relative;
+    }
+    .flow-arrow {
+      font-size: 1.4rem; color: var(--accent);
+      padding: 0 .3rem; flex-shrink: 0;
+    }
+
+    /* ── FORMULA BLOCK ── */
+    .formula {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.4rem 2rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .9rem; color: var(--accent);
+      line-height: 1.9;
+      max-width: 700px; width: 100%;
+      margin-top: 1rem;
+    }
+    .formula span.hl { color: var(--accent3); font-weight: 700; }
+    .formula span.hl2 { color: var(--warn); font-weight: 700; }
+
+    /* ── TABLE ── */
+    table {
+      border-collapse: collapse;
+      width: 100%; max-width: 700px;
+      font-size: .85rem;
+    }
+    th {
+      background: var(--surface2); color: var(--accent);
+      padding: .7rem 1rem; text-align: left;
+      font-weight: 700; border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: .65rem 1rem; color: var(--text);
+      border-bottom: 1px solid rgba(255,255,255,.05);
+    }
+    tr:hover td { background: var(--surface2); }
+
+    /* ── LAYER LIST ── */
+    .layer-list {
+      display: flex; flex-direction: column; gap: .6rem;
+      max-width: 820px; width: 100%;
+    }
+    .layer {
+      display: flex; align-items: center; gap: 1rem;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: .75rem 1.2rem;
+      transition: border-color .2s;
+    }
+    .layer:hover { border-color: var(--accent); }
+    .layer-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .85rem; font-weight: 700;
+      color: var(--accent2); min-width: 24px;
+    }
+    .layer-name { font-weight: 700; color: #fff; min-width: 200px; font-size: .9rem; }
+    .layer-desc { font-size: .82rem; color: var(--muted); }
+
+    /* ── BIG NUMBER ── */
+    .stat-row {
+      display: flex; gap: 2rem; flex-wrap: wrap; justify-content: center;
+      margin-top: 1rem;
+    }
+    .stat {
+      text-align: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.4rem 2rem;
+      min-width: 150px;
+    }
+    .stat-num {
+      font-size: 2.6rem; font-weight: 900;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .stat-label { font-size: .78rem; color: var(--muted); margin-top: .3rem; }
+
+    /* ── TITLE SLIDE SPECIFIC ── */
+    .logo-ring {
+      width: 120px; height: 120px; border-radius: 50%;
+      border: 2px solid var(--border);
+      background: var(--surface2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 3.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: var(--glow);
+      animation: pulse 3s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 30px rgba(0,212,255,.2); }
+      50%      { box-shadow: 0 0 60px rgba(0,212,255,.5); }
+    }
+
+    /* ── SLIDE-SPECIFIC TINTS ── */
+    .accent-tag {
+      display: inline-block; font-size: .7rem; font-weight: 700;
+      padding: .2rem .6rem; border-radius: 4px;
+      background: rgba(0,212,255,.12); color: var(--accent);
+      letter-spacing: .08em; margin-left: .4rem; vertical-align: middle;
+    }
+
+    /* ── FINAL SLIDE ── */
+    .cta-btn {
+      margin-top: 2rem;
+      padding: .85rem 2.5rem;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      color: #fff; font-size: 1rem; font-weight: 700;
+      border: none; cursor: pointer;
+      box-shadow: 0 4px 30px rgba(0,212,255,.35);
+      transition: transform .2s, box-shadow .2s;
+    }
+    .cta-btn:hover { transform: scale(1.05); box-shadow: 0 6px 40px rgba(0,212,255,.5); }
+
+    /* ── KEYBOARD HINT ── */
+    #hint {
+      position: fixed; top: 1.2rem; right: 1.5rem;
+      font-size: .7rem; color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Ambient blobs -->
+<div class="blob blob1"></div>
+<div class="blob blob2"></div>
+<div class="blob blob3"></div>
+
+<div id="progressBar"></div>
+<div id="hint">← → arrow keys to navigate</div>
+
+<!-- ─────────────── SLIDES ─────────────── -->
+<div id="deck">
+
+  <!-- SLIDE 0: Title -->
+  <div class="slide active" id="s0">
+    <div class="logo-ring">🧠</div>
+    <div class="kicker">GVC Intelligence Engine</div>
+    <h1 class="title">AI-Powered Stock<br/>Prediction Platform</h1>
+    <p class="subtitle">
+      Combining real-time authority sentiment, technical analysis,
+      and a 9-layer ML pipeline to forecast market movements across 1h · 4h · 24h timeframes.
+    </p>
+    <div class="pill-row">
+      <span class="pill">React</span>
+      <span class="pill">Node.js</span>
+      <span class="pill">FastAPI</span>
+      <span class="pill">MongoDB</span>
+      <span class="pill">XGBoost</span>
+      <span class="pill">GDELT</span>
+      <span class="pill">yfinance</span>
+    </div>
+  </div>
+
+  <!-- SLIDE 1: Problem Statement -->
+  <div class="slide" id="s1">
+    <div class="kicker">The Problem</div>
+    <h2 class="section-title">Markets Move on Information.<br/>Most Signals Are Noise.</h2>
+    <div class="card-grid cols-3" style="max-width:860px">
+      <div class="card">
+        <div class="card-icon">🗣️</div>
+        <h3>Unverified Sources</h3>
+        <p>Retail sentiment bots flood social media with low-quality signals that mislead models.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">⏱️</div>
+        <h3>Stale Data</h3>
+        <p>Traditional pipelines batch-process data, missing the intraday momentum windows that matter.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🎯</div>
+        <h3>Single-Factor Models</h3>
+        <p>Relying on technicals alone ignores macro events; relying on news alone ignores price action.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 2: Solution Overview -->
+  <div class="slide" id="s2">
+    <div class="kicker">Our Solution</div>
+    <h2 class="section-title">GVC Intelligence Engine</h2>
+    <p class="subtitle" style="margin-bottom:1.8rem">
+      A multi-signal fusion platform that filters noise, weighs authority, and fuses signals
+      with adaptive timeframe-aware weights.
+    </p>
+    <div class="card-grid cols-2" style="max-width:800px">
+      <div class="card">
+        <div class="card-icon">🔐</div>
+        <h3>Authority Signal Filter</h3>
+        <p>Only CEOs, government officials, and verified regulators pass our credibility gate — eliminating bot noise entirely.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">📈</div>
+        <h3>Live Technical Analysis</h3>
+        <p>RSI, MACD, Bollinger Bands, ATR and volume signals computed on every request from live OHLCV data.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🤖</div>
+        <h3>XGBoost ML Engine</h3>
+        <p>Trained on multi-stock historical data, the model predicts directional moves with calibrated confidence scores.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">⚡</div>
+        <h3>Confidence Fusion Index</h3>
+        <p>Weighted additive CFI merges sentiment, technicals, and volume — with weights that shift per timeframe.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 3: 9-Layer Architecture -->
+  <div class="slide" id="s3">
+    <div class="kicker">Architecture</div>
+    <h2 class="section-title">Nine-Layer Intelligence Pipeline</h2>
+    <div class="layer-list">
+      <div class="layer"><span class="layer-num">L1</span><span class="layer-name">Data Ingestion</span><span class="layer-desc">yfinance OHLCV + GDELT news feed (zero API keys)</span></div>
+      <div class="layer"><span class="layer-num">L2</span><span class="layer-name">Authority Filter</span><span class="layer-desc">Credibility scoring — CEOs, officials, regulators only</span></div>
+      <div class="layer"><span class="layer-num">L3</span><span class="layer-name">NLP Sentiment</span><span class="layer-desc">VADER + emotion classification with time-decay weighting</span></div>
+      <div class="layer"><span class="layer-num">L4</span><span class="layer-name">Technical Engine</span><span class="layer-desc">RSI, MACD, BB, ATR, momentum indicators</span></div>
+      <div class="layer"><span class="layer-num">L5</span><span class="layer-name">Feature Engineering</span><span class="layer-desc">Vectorized pipeline merging 40+ derived features</span></div>
+      <div class="layer"><span class="layer-num">L6</span><span class="layer-name">Causality Analysis</span><span class="layer-desc">Transfer entropy + Dynamic Time Warping between signals</span></div>
+      <div class="layer"><span class="layer-num">L7</span><span class="layer-name">ML Ensemble</span><span class="layer-desc">XGBoost + regime detection + SHAP interpretability</span></div>
+      <div class="layer"><span class="layer-num">L8</span><span class="layer-name">Confidence Fusion (CFI)</span><span class="layer-desc">Weighted additive index across sentiment · technical · volume</span></div>
+      <div class="layer"><span class="layer-num">L9</span><span class="layer-name">API & Dashboard</span><span class="layer-desc">Node.js REST + React real-time UI</span></div>
+    </div>
+  </div>
+
+  <!-- SLIDE 4: Data Flow -->
+  <div class="slide" id="s4">
+    <div class="kicker">Data Flow</div>
+    <h2 class="section-title">End-to-End Request Lifecycle</h2>
+    <div class="flow">
+      <div class="flow-box">📰 GDELT<br/>News</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box">🔐 Authority<br/>Filter</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box">🧠 NLP<br/>Sentiment</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box">⚙️ Feature<br/>Engineer</div>
+    </div>
+    <div style="margin:.6rem 0; color:var(--muted); font-size:1.4rem">↕</div>
+    <div class="flow">
+      <div class="flow-box">📊 yfinance<br/>OHLCV</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box">📈 Technicals<br/>RSI·MACD·BB</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box">🤖 XGBoost<br/>Predict</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box" style="border-color:var(--accent); color:var(--accent)">🎯 CFI<br/>Score</div>
+    </div>
+    <div style="margin:.6rem 0; color:var(--muted); font-size:1.4rem">↓</div>
+    <div class="flow">
+      <div class="flow-box" style="background:var(--surface2)">🌐 Node.js<br/>API</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box" style="background:var(--surface2)">🗄️ MongoDB<br/>History</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box" style="background:var(--surface2); border-color:var(--accent3); color:var(--accent3)">⚛️ React<br/>Dashboard</div>
+    </div>
+  </div>
+
+  <!-- SLIDE 5: CFI Formula -->
+  <div class="slide" id="s5">
+    <div class="kicker">Confidence Fusion Index</div>
+    <h2 class="section-title">The Prediction Formula</h2>
+    <div class="formula">
+      CFI = <span class="hl">Σ (sentiment × credibility × time_decay)</span> × W<sub>s</sub><br/>
+          + <span class="hl2">technical_momentum</span> × W<sub>t</sub><br/>
+          + <span class="hl">volume_signal</span> × W<sub>v</sub>
+    </div>
+    <table style="margin-top:1.8rem">
+      <thead>
+        <tr><th>Timeframe</th><th>Sentiment W<sub>s</sub></th><th>Technical W<sub>t</sub></th><th>Volume W<sub>v</sub></th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1 h</td><td>55%</td><td>35%</td><td>10%</td></tr>
+        <tr><td>4 h</td><td>40%</td><td>45%</td><td>15%</td></tr>
+        <tr><td>24 h</td><td>25%</td><td>60%</td><td>15%</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:1rem; font-size:.8rem; color:var(--muted)">
+      Direction: CFI &gt; 0.12 → <span style="color:var(--accent3)">▲ UP</span> &nbsp;|&nbsp;
+      CFI &lt; -0.12 → <span style="color:#f87171">▼ DOWN</span> &nbsp;|&nbsp;
+      else → <span style="color:var(--warn)">◆ STABLE</span>
+    </p>
+  </div>
+
+  <!-- SLIDE 6: Tech Stack -->
+  <div class="slide" id="s6">
+    <div class="kicker">Tech Stack</div>
+    <h2 class="section-title">Built With Modern, Open-Source Tools</h2>
+    <div class="card-grid cols-3" style="max-width:860px">
+      <div class="card">
+        <div class="card-icon">⚛️</div>
+        <h3>Frontend</h3>
+        <p>React + Vite + Tailwind CSS</p>
+        <div class="pill-row" style="margin-top:.8rem; justify-content:flex-start">
+          <span class="pill">React</span>
+          <span class="pill">Vite</span>
+          <span class="pill">Tailwind</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🟢</div>
+        <h3>Backend</h3>
+        <p>Node.js + Express REST API with Mongoose ODM</p>
+        <div class="pill-row" style="margin-top:.8rem; justify-content:flex-start">
+          <span class="pill">Express</span>
+          <span class="pill">MongoDB</span>
+          <span class="pill">Mongoose</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🐍</div>
+        <h3>ML Service</h3>
+        <p>Python FastAPI micro-service powering predictions</p>
+        <div class="pill-row" style="margin-top:.8rem; justify-content:flex-start">
+          <span class="pill">FastAPI</span>
+          <span class="pill">XGBoost</span>
+          <span class="pill">SHAP</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🗞️</div>
+        <h3>Data – News</h3>
+        <p>GDELT Project global news API — no API key required</p>
+        <div class="pill-row" style="margin-top:.8rem; justify-content:flex-start">
+          <span class="pill">GDELT</span>
+          <span class="pill">VADER</span>
+          <span class="pill">TextBlob</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-icon">📊</div>
+        <h3>Data – Market</h3>
+        <p>yfinance for live + historical OHLCV with no cost</p>
+        <div class="pill-row" style="margin-top:.8rem; justify-content:flex-start">
+          <span class="pill">yfinance</span>
+          <span class="pill">pandas</span>
+          <span class="pill">numpy</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔬</div>
+        <h3>Analytics</h3>
+        <p>Transfer Entropy, DTW, SHAP for explainability</p>
+        <div class="pill-row" style="margin-top:.8rem; justify-content:flex-start">
+          <span class="pill">scipy</span>
+          <span class="pill">dtaidistance</span>
+          <span class="pill">shap</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 7: Key Stats -->
+  <div class="slide" id="s7">
+    <div class="kicker">By The Numbers</div>
+    <h2 class="section-title">System Highlights</h2>
+    <div class="stat-row">
+      <div class="stat"><div class="stat-num">9</div><div class="stat-label">Layer Pipeline</div></div>
+      <div class="stat"><div class="stat-num">3</div><div class="stat-label">Timeframes</div></div>
+      <div class="stat"><div class="stat-num">40+</div><div class="stat-label">ML Features</div></div>
+      <div class="stat"><div class="stat-num">0</div><div class="stat-label">API Keys Required</div></div>
+      <div class="stat"><div class="stat-num">∞</div><div class="stat-label">Tickers Supported</div></div>
+    </div>
+    <div class="card-grid cols-3" style="max-width:820px; margin-top:1.6rem">
+      <div class="card" style="text-align:center">
+        <div class="card-icon">🌍</div>
+        <h3>Global Coverage</h3>
+        <p>US, NSE India + global markets via yfinance</p>
+      </div>
+      <div class="card" style="text-align:center">
+        <div class="card-icon">🔒</div>
+        <h3>Bot-Free</h3>
+        <p>Credibility gate eliminates synthetic sentiment</p>
+      </div>
+      <div class="card" style="text-align:center">
+        <div class="card-icon">💡</div>
+        <h3>Explainable</h3>
+        <p>SHAP values reveal which features drove each call</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 8: API Reference -->
+  <div class="slide" id="s8">
+    <div class="kicker">API Reference</div>
+    <h2 class="section-title">REST Endpoints</h2>
+    <table style="max-width:800px; width:100%">
+      <thead>
+        <tr><th>Service</th><th>Method</th><th>Endpoint</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><span class="accent-tag">Backend</span></td><td>GET</td><td><code>/api/stock/:ticker</code></td><td>Live OHLCV data</td></tr>
+        <tr><td><span class="accent-tag">Backend</span></td><td>GET</td><td><code>/api/posts/:ticker</code></td><td>Authority-filtered posts</td></tr>
+        <tr><td><span class="accent-tag">Backend</span></td><td>POST</td><td><code>/api/predict</code></td><td>Full AI prediction</td></tr>
+        <tr><td><span class="accent-tag">Backend</span></td><td>GET</td><td><code>/api/predict/history/:ticker</code></td><td>Prediction history</td></tr>
+        <tr><td><span style="background:rgba(16,185,129,.15);color:var(--accent3)" class="accent-tag">ML</span></td><td>GET</td><td><code>/stock/{ticker}</code></td><td>yfinance passthrough</td></tr>
+        <tr><td><span style="background:rgba(16,185,129,.15);color:var(--accent3)" class="accent-tag">ML</span></td><td>GET</td><td><code>/posts/{ticker}</code></td><td>GDELT + filter</td></tr>
+        <tr><td><span style="background:rgba(16,185,129,.15);color:var(--accent3)" class="accent-tag">ML</span></td><td>POST</td><td><code>/predict</code></td><td>ML inference</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:1.2rem; font-size:.8rem; color:var(--muted)">
+      FastAPI interactive docs available at <code style="color:var(--accent)">http://localhost:8000/docs</code>
+    </p>
+  </div>
+
+  <!-- SLIDE 9: Demo & Closing -->
+  <div class="slide" id="s9">
+    <div class="logo-ring" style="font-size:3rem">🚀</div>
+    <div class="kicker">Live Demo</div>
+    <h1 class="title">See It In Action</h1>
+    <p class="subtitle">
+      The GVC Intelligence Engine is running locally.<br/>
+      Query any ticker — watch the 9-layer pipeline produce a real-time directional forecast.
+    </p>
+    <div class="pill-row" style="margin-top:1.2rem">
+      <span class="pill">Frontend → localhost:5173</span>
+      <span class="pill">Backend → localhost:3001</span>
+      <span class="pill">ML API → localhost:8000</span>
+    </div>
+    <p style="margin-top:2rem; font-size:.8rem; color:var(--muted)">
+      Built by <strong style="color:#fff">Team TECHTHUNDER2018 / GVC</strong> &nbsp;·&nbsp; For educational &amp; research purposes only.
+    </p>
+  </div>
+
+</div><!-- / #deck -->
+
+<!-- ─── NAVIGATION ─── -->
+<div id="nav">
+  <button id="prevBtn" title="Previous">&#8592;</button>
+  <span id="counter">1 / 10</span>
+  <button id="nextBtn" title="Next">&#8594;</button>
+</div>
+
+<div id="dots"></div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const counter = document.getElementById('counter');
+  const bar     = document.getElementById('progressBar');
+  const dotsEl  = document.getElementById('dots');
+  let current   = 0;
+
+  // Build dots
+  slides.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.addEventListener('click', () => goTo(i));
+    dotsEl.appendChild(d);
+  });
+
+  function goTo(idx) {
+    if (idx < 0 || idx >= slides.length) return;
+    slides[current].classList.remove('active');
+    slides[current].classList.add('exit');
+    setTimeout(() => slides[current].classList.remove('exit'), 600);
+
+    current = idx;
+    slides[current].classList.add('active');
+
+    // Update counter
+    counter.textContent = `${current + 1} / ${slides.length}`;
+
+    // Progress bar
+    bar.style.width = `${((current + 1) / slides.length) * 100}%`;
+
+    // Dots
+    document.querySelectorAll('.dot').forEach((d, i) =>
+      d.classList.toggle('active', i === current)
+    );
+  }
+
+  document.getElementById('nextBtn').addEventListener('click', () => goTo(current + 1));
+  document.getElementById('prevBtn').addEventListener('click', () => goTo(current - 1));
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown')  goTo(current + 1);
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')    goTo(current - 1);
+  });
+
+  // Init bar
+  bar.style.width = `${(1 / slides.length) * 100}%`;
+</script>
+</body>
+</html>

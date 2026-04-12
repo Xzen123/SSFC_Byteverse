@@ -12,7 +12,8 @@ router.get("/:ticker", async (req, res, next) => {
     const { ticker } = req.params;
     const { max = 30 } = req.query;
 
-    if (!ticker || !/^[A-Za-z.\-]{1,10}$/.test(ticker)) {
+    // Allow: letters, digits, dots (.NS/.BO suffixes), hyphens (BRK-B) — max 15 chars
+    if (!ticker || !/^[A-Za-z0-9][A-Za-z0-9.\-]{0,14}$/.test(ticker)) {
       return res.status(400).json({ error: "Invalid ticker symbol" });
     }
 

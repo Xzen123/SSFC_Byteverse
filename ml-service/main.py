@@ -8,7 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import asyncio
 
-from routers import predict, stock, posts
+from routers import predict, stock, posts, whatif, search
+from routers import ws_live                          # ← L9 WebSocket live feed
 from services.ml_model import is_model_trained, load_models, train_models
 
 
@@ -21,7 +22,7 @@ async def lifespan(app: FastAPI):
         print("[Startup] XGBoost models loaded from disk")
     else:
         print("[Startup] No saved models found - training in background...")
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()   # get_event_loop() is deprecated in Python 3.10+
         loop.run_in_executor(None, train_models)
         print("[Startup] Training started. Using formula fallback until complete.")
     yield
@@ -29,9 +30,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Authority-Based Stock Predictor ML Service",
-    description="Enhanced ML service with XGBoost, Google News, and fundamentals analysis.",
-    version="2.0.0",
+    title="SSFC — Social Signal Financial Causality ML Service",
+    description="9-layer causal AI platform: X/Twitter + FinBERT + Granger Causality + LightGBM + HFT Detection + SHAP + CFI.",
+    version="4.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
     lifespan=lifespan,
@@ -47,22 +48,30 @@ app.add_middleware(
 )
 
 # Register routers
-app.include_router(stock.router, prefix="/stock", tags=["Stock Data"])
-app.include_router(posts.router, prefix="/posts", tags=["Authority Posts"])
-app.include_router(predict.router, prefix="/predict", tags=["Predictions"])
+app.include_router(stock.router,    prefix="/stock",   tags=["Stock Data"])
+app.include_router(posts.router,    prefix="/posts",   tags=["Authority Posts"])
+app.include_router(predict.router,  prefix="/predict", tags=["Predictions"])
+app.include_router(whatif.router,   prefix="/whatif",  tags=["What-If Simulator"])
+app.include_router(search.router,                      tags=["Search"])
+app.include_router(ws_live.router,  prefix="/ws",      tags=["WebSocket Live Feed"])
 
 
 @app.get("/", tags=["Health"])
 async def root():
     return {
-        "service": "Authority-Based Stock Predictor ML Service",
+        "service": "SSFC — Social Signal Financial Causality ML Service",
         "status": "running",
-        "version": "2.0.0",
-        "enhancements": [
-            "XGBoost ML model (self-trained on historical data)",
-            "Google News RSS integration",
-            "Fundamentals scoring (P/E, growth, margins, beta)",
-            "Enhanced technicals: MACD, Bollinger Bands, Stochastic, OBV",
+        "version": "4.0.0",
+        "layers": [
+            "L1: GDELT + Google News + X/Twitter + StockTwits + Reddit + Yahoo (6 sources)",
+            "L2: FinBERT NLP + Ultimatum Detector + Entity Extractor",
+            "L3: TrustTracker (Granger-correlation) + AuthorityFilter",
+            "L4: Granger Causality Engine (statsmodels)",
+            "L5: XGBoost + RF + LightGBM ensemble v6 + Isotonic Calibration",
+            "L6: HFT Bot Reaction Detector",
+            "L7: SHAP Explainability + Attention Highlights",
+            "L8: Confidence Fusion Index (7-signal CFI)",
+            "L9: Sector Predictions + WebSocket Live Feed",
         ],
     }
 

@@ -47,10 +47,10 @@ function MiniSparkline({ history = [], change = 0 }) {
   }
 
   if (!points) {
-    // Fallback: draw a sloped line based on change direction
+    // Deterministic fallback: simple slope line with no randomness to prevent flicker
     points = Array.from({ length: 10 }, (_, i) => ({
       x: (i / 9) * 80,
-      y: 28 - (up ? 1 : -1) * (i / 9) * 18 - (Math.random() - 0.5) * 5,
+      y: up ? 28 - (i / 9) * 18 : 10 + (i / 9) * 18,
     }));
   }
 
@@ -222,24 +222,24 @@ export default function MarketsPage() {
   const bearCount  = quoteList.filter((q) => q?.change < 0).length;
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="section-gap animate-fade-in">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="page-header flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white">Live Markets</h1>
-          <p className="text-sm text-gray-400 mt-0.5">
+          <h1>Live Markets</h1>
+          <p>
             Real-time data via yfinance · {lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString()}` : "Loading…"}
           </p>
         </div>
-        <button onClick={loadData} className="btn-ghost text-sm" disabled={refreshing}>
+        <button onClick={loadData} className="btn-ghost" disabled={refreshing}>
           <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
           {refreshing ? "Refreshing…" : "Refresh"}
         </button>
       </div>
 
       {/* Indices ticker bar */}
-      <div className="card p-4">
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+      <div className="card p-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-6">
           {indices.map((idx) => (
             <IndexCard key={idx.label} idx={idx} />
           ))}
@@ -304,12 +304,9 @@ export default function MarketsPage() {
       </div>
 
       {/* Data source note */}
-      <div
-        className="flex items-start gap-2 p-3 rounded-xl"
-        style={{ background: "rgba(37,99,235,0.06)", border: "1px solid rgba(37,99,235,0.15)" }}
-      >
+      <div className="info-banner">
         <Activity className="w-4 h-4 text-blue-400 flex-shrink-0 mt-0.5" />
-        <p className="text-xs text-blue-300/70">
+        <p className="text-xs" style={{ color: "rgba(147,197,253,0.70)" }}>
           All prices fetched live from Yahoo Finance (yfinance) via the ML service.
           Data is delayed by ~15 minutes for US markets per Yahoo Finance policy.
           Run a full prediction on the Dashboard for deeper analysis with sentiment signals.

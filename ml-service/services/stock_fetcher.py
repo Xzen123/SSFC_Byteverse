@@ -78,6 +78,8 @@ def fetch_stock_data(ticker: str, period: str = "5d", interval: str = "1h") -> d
             "info": info,
             "fetched_at": datetime.utcnow().isoformat(),
             "source": "yfinance",
+            "currency": raw.get("currency", "USD") if info else "USD",
+            "exchange": raw.get("exchange", "") if info else "",
         }
 
     except Exception as e:

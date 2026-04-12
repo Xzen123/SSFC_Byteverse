@@ -33,9 +33,11 @@ const normalize = (err) => {
 api.interceptors.response.use((res) => res.data, normalize);
 mlApi.interceptors.response.use((res) => res.data, normalize);
 
-/** Fetch stock OHLCV data for a ticker */
+/** Fetch stock OHLCV data for a ticker.
+ *  Uses ?sym= query param (not path param) to avoid %5E encoding of ^ index tickers.
+ */
 export async function fetchStockData(ticker, period = "5d", interval = "1h") {
-  return api.get(`/stock/${ticker}`, { params: { period, interval } });
+  return api.get("/stock", { params: { sym: ticker, period, interval } });
 }
 
 /** Search tickers by query string */

@@ -1,7 +1,7 @@
 """
-Technical Indicators Service — Enhanced
-Computes RSI, MACD, Bollinger Bands, Stochastic, OBV, Moving Averages
-and Volume Trend from OHLCV data.
+Technical Indicators Service — Enhanced v2
+Computes RSI, MACD, Bollinger Bands, Stochastic, OBV, Moving Averages,
+Volume Trend, ATR-14, and ADX-14 from OHLCV data.
 """
 
 import pandas as pd
@@ -77,6 +77,12 @@ def compute_indicators(price_history: List[Dict]) -> Dict:
     avg_vol = float(volumes.mean())
     vol_ratio = round(recent_vol / avg_vol, 2) if avg_vol > 0 else 1.0
     vol_trend = "HIGH" if vol_ratio > 1.3 else ("LOW" if vol_ratio < 0.7 else "NORMAL")
+
+    # ── ATR-14 (Average True Range) ───────────────────────────────────────────
+    atr = _compute_atr(highs, lows, closes, period=min(14, n))
+
+    # ── ADX-14 (Average Directional Index) ────────────────────────────────────
+    adx, adx_signal = _compute_adx(highs, lows, closes, period=min(14, n))
 
     # ── Composite Momentum Score (-1 to +1) ────────────────────────────────────
     momentum = 0.0
@@ -160,6 +166,11 @@ def compute_indicators(price_history: List[Dict]) -> Dict:
         },
         # OBV
         "obv_trend": obv_trend,
+        # ATR (Average True Range)
+        "atr": round(float(atr), 4),
+        # ADX (Average Directional Index — trend strength)
+        "adx": round(float(adx), 2),
+        "adx_signal": adx_signal,
     }
 
 
@@ -260,6 +271,75 @@ def _rsi_signal(rsi: float) -> str:
     return "NEUTRAL"
 
 
+def _compute_atr(highs: pd.Series, lows: pd.Series, closes: pd.Series,
+                 period: int = 14) -> float:
+    """
+    True Range = max(H-L, |H-prev_C|, |L-prev_C|)
+    ATR = Wilder's smoothed average of TR over `period` bars.
+    Returns ATR as a dollar value (same units as price).
+    """
+    prev_closes = closes.shift(1)
+    tr = pd.concat([
+        highs - lows,
+        (highs - prev_closes).abs(),
+        (lows  - prev_closes).abs(),
+    ], axis=1).max(axis=1)
+    atr_series = tr.ewm(alpha=1 / period, adjust=False).mean()
+    val = float(atr_series.iloc[-1])
+    return val if not np.isnan(val) else 0.0
+
+
+def _compute_adx(highs: pd.Series, lows: pd.Series, closes: pd.Series,
+                 period: int = 14) -> tuple:
+    """
+    Average Directional Index (Wilder, 1978).
+    Returns (adx_value, signal_string).
+      adx >= 25 → TRENDING
+      adx < 20  → RANGING
+      otherwise → NEUTRAL
+    """
+    prev_highs  = highs.shift(1)
+    prev_lows   = lows.shift(1)
+    prev_closes = closes.shift(1)
+
+    # Directional movement
+    plus_dm  = (highs - prev_highs).clip(lower=0)
+    minus_dm = (prev_lows - lows).clip(lower=0)
+    # Where both are positive, keep only the larger one
+    mask = plus_dm >= minus_dm
+    plus_dm  = plus_dm.where(mask,  0.0)
+    minus_dm = minus_dm.where(~mask, 0.0)
+
+    # True Range
+    tr = pd.concat([
+        highs - lows,
+        (highs - prev_closes).abs(),
+        (lows  - prev_closes).abs(),
+    ], axis=1).max(axis=1)
+
+    # Wilder smoothing
+    alpha = 1 / period
+    atr_s    = tr.ewm(alpha=alpha, adjust=False).mean()
+    plus_di  = 100 * plus_dm.ewm(alpha=alpha, adjust=False).mean()  / atr_s.replace(0, np.nan)
+    minus_di = 100 * minus_dm.ewm(alpha=alpha, adjust=False).mean() / atr_s.replace(0, np.nan)
+
+    dx = (100 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)).fillna(0)
+    adx_series = dx.ewm(alpha=alpha, adjust=False).mean()
+
+    adx_val = float(adx_series.iloc[-1])
+    if np.isnan(adx_val):
+        adx_val = 20.0
+
+    if adx_val >= 25:
+        signal = "TRENDING"
+    elif adx_val < 20:
+        signal = "RANGING"
+    else:
+        signal = "NEUTRAL"
+
+    return adx_val, signal
+
+
 def _empty_indicators() -> Dict:
     return {
         "rsi": 50.0,
@@ -275,4 +355,7 @@ def _empty_indicators() -> Dict:
         "bollinger_bands": {"upper": 0.0, "middle": 0.0, "lower": 0.0, "pct_b": 0.5, "signal": "NEUTRAL"},
         "stochastic": {"k": 50.0, "d": 50.0, "signal": "NEUTRAL"},
         "obv_trend": "NEUTRAL",
+        "atr": 0.0,
+        "adx": 20.0,
+        "adx_signal": "NEUTRAL",
     }

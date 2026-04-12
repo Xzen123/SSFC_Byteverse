@@ -1,13 +1,18 @@
 """
-Authority Filter Service
+Authority Filter Service — Layer 3 Credibility Engine
 Detects and scores posts from verified authority accounts
 (CEOs, government officials, regulatory bodies, official company accounts).
+
+v2: Dynamic trust adjustment via TrustTracker.
+Every credibility score is now blended with ±0.10 from historical
+Granger-correlation rate and post engagement for each source.
 """
 
 import json
 import os
 import re
 from typing import List, Dict, Optional
+from services.trust_tracker import get_trust_adjustment
 
 # Load authority accounts database
 _ACCOUNTS_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "authority_accounts.json")
@@ -105,10 +110,15 @@ def _detect_authority(post: Dict, ticker: str) -> Optional[Dict]:
     return None  # Not an authority post
 
 
-def _build_authority_info(entry: Dict, method: str, boost: float = 0.0) -> Dict:
-    """Build standardized authority info dict."""
+def _build_authority_info(entry: Dict, method: str, boost: float = 0.0, post_source: str = "") -> Dict:
+    """Build standardized authority info dict with dynamic trust adjustment."""
     base_cred = entry.get("credibility", 0.7)
-    final_cred = round(max(0.0, min(1.0, base_cred + boost)), 4)
+    # Static boost (e.g. name_mention gets −0.10)
+    static_cred = base_cred + boost
+    # Dynamic trust adjustment from TrustTracker (±0.10 from historical correlation)
+    source_key = post_source or entry.get("name", "")
+    trust_adj = get_trust_adjustment(source_key)
+    final_cred = round(max(0.0, min(1.0, static_cred + trust_adj)), 4)
 
     return {
         "type": entry.get("type", "ceo" if "company" in entry else "official"),
@@ -116,5 +126,23 @@ def _build_authority_info(entry: Dict, method: str, boost: float = 0.0) -> Dict:
         "company": entry.get("company", entry.get("type", "N/A")),
         "tickers": entry.get("tickers", []),
         "credibility_score": final_cred,
+        "trust_adjustment": trust_adj,   # expose for debugging
         "match_method": method,
     }
+
+
+def get_dynamic_credibility(post: Dict) -> float:
+    """
+    Compute a dynamic credibility score for ANY post (not just authority posts).
+    Used by predict.py to assign baseline credibility to non-authority posts
+    with the trust adjustment applied.
+    """
+    raw_source = (
+        post.get("source")
+        or post.get("author")
+        or post.get("platform")
+        or "unknown"
+    )
+    base = float(post.get("credibility_hint", 0.45))
+    adjustment = get_trust_adjustment(raw_source)
+    return round(max(0.0, min(1.0, base + adjustment)), 4)

@@ -1,0 +1,458 @@
+{
+  "reuters.com": {
+    "total_appearances": 37,
+    "correlated_moves": 0,
+    "total_engagement": 55530.9,
+    "last_seen": "2026-04-11T23:47:58.879520+00:00"
+  },
+  "bloomberg.com": {
+    "total_appearances": 38,
+    "correlated_moves": 0,
+    "total_engagement": 32007.7,
+    "last_seen": "2026-04-12T02:10:17.970746+00:00"
+  },
+  "cnbc.com": {
+    "total_appearances": 37,
+    "correlated_moves": 0,
+    "total_engagement": 20015.7,
+    "last_seen": "2026-04-11T23:47:58.879520+00:00"
+  },
+  "marketbeat": {
+    "total_appearances": 49,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:36:49.915788+00:00"
+  },
+  "yahoo finance": {
+    "total_appearances": 62,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:36:49.915788+00:00"
+  },
+  "msn": {
+    "total_appearances": 11,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T03:19:58.424900+00:00"
+  },
+  "nasdaq": {
+    "total_appearances": 3,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:34:44.570457+00:00"
+  },
+  "seeking alpha": {
+    "total_appearances": 16,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:34:44.570457+00:00"
+  },
+  "financialcontent": {
+    "total_appearances": 9,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T01:32:25.068706+00:00"
+  },
+  "seekingalpha": {
+    "total_appearances": 53,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:36:49.915788+00:00"
+  },
+  "yahoo finance video": {
+    "total_appearances": 1,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-11T19:38:31.158727+00:00"
+  },
+  "benzinga": {
+    "total_appearances": 51,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:36:49.915788+00:00"
+  },
+  "thestreet": {
+    "total_appearances": 10,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:34:44.570457+00:00"
+  },
+  "24": {
+    "total_appearances": 14,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:34:44.570457+00:00"
+  },
+  "tipranks": {
+    "total_appearances": 44,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:36:49.915788+00:00"
+  },
+  "motley fool": {
+    "total_appearances": 50,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:36:49.915788+00:00"
+  },
+  "bloomberg": {
+    "total_appearances": 47,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:36:49.915788+00:00"
+  },
+  "insurancenewsnet": {
+    "total_appearances": 5,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T00:46:33.601321+00:00"
+  },
+  "barrons.com": {
+    "total_appearances": 41,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:36:49.915788+00:00"
+  },
+  "chartmill": {
+    "total_appearances": 15,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T01:45:24.846860+00:00"
+  },
+  "cryptoprowl": {
+    "total_appearances": 34,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:36:49.915788+00:00"
+  },
+  "insider monkey": {
+    "total_appearances": 43,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:36:49.915788+00:00"
+  },
+  "meyka": {
+    "total_appearances": 16,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:34:09.844576+00:00"
+  },
+  "yahoo finance uk": {
+    "total_appearances": 6,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:33:13.962677+00:00"
+  },
+  "reuters": {
+    "total_appearances": 16,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:34:09.844576+00:00"
+  },
+  "gurufocus.com": {
+    "total_appearances": 12,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:35:26.523715+00:00"
+  },
+  "investing.com": {
+    "total_appearances": 15,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T08:31:13.324994+00:00"
+  },
+  "zacks": {
+    "total_appearances": 9,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:33:13.962677+00:00"
+  },
+  "simply wall st.": {
+    "total_appearances": 22,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:36:49.915788+00:00"
+  },
+  "yahoo finance singapore": {
+    "total_appearances": 15,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:35:26.523715+00:00"
+  },
+  "mt newswires": {
+    "total_appearances": 5,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:33:13.962677+00:00"
+  },
+  "techstock\u00b2": {
+    "total_appearances": 7,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T08:31:13.324994+00:00"
+  },
+  "stockinvest.us": {
+    "total_appearances": 8,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:35:26.523715+00:00"
+  },
+  "tradingview": {
+    "total_appearances": 3,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T02:10:17.970746+00:00"
+  },
+  "quiver quantitative": {
+    "total_appearances": 5,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:33:13.962677+00:00"
+  },
+  "yahoo finance australia": {
+    "total_appearances": 3,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:34:09.844576+00:00"
+  },
+  "yahoo! finance canada": {
+    "total_appearances": 6,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:33:13.962677+00:00"
+  },
+  "analytics insight": {
+    "total_appearances": 3,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:33:13.962677+00:00"
+  },
+  "retail banker international": {
+    "total_appearances": 4,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:34:09.844576+00:00"
+  },
+  "cnn": {
+    "total_appearances": 19,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:36:49.915788+00:00"
+  },
+  "nvidia newsroom": {
+    "total_appearances": 1,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-11T23:16:56.705546+00:00"
+  },
+  "investor's business daily": {
+    "total_appearances": 4,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T03:19:58.424900+00:00"
+  },
+  "r": {
+    "total_appearances": 28,
+    "correlated_moves": 1,
+    "total_engagement": 24589.1,
+    "last_seen": "2026-04-12T10:36:49.915788+00:00"
+  },
+  "simplywall.st": {
+    "total_appearances": 5,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T02:10:17.970746+00:00"
+  },
+  "the motley fool": {
+    "total_appearances": 5,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T02:10:17.970746+00:00"
+  },
+  "attorney general of maryland (.gov)": {
+    "total_appearances": 2,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T01:38:16.855359+00:00"
+  },
+  "coreweave": {
+    "total_appearances": 2,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T01:38:16.855359+00:00"
+  },
+  "the globe and mail": {
+    "total_appearances": 2,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T01:38:16.855359+00:00"
+  },
+  "consumer federation of america": {
+    "total_appearances": 2,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T01:38:16.855359+00:00"
+  },
+  "cnbc": {
+    "total_appearances": 4,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T02:05:07.844080+00:00"
+  },
+  "seekingalpha.com": {
+    "total_appearances": 8,
+    "correlated_moves": 1,
+    "total_engagement": 5177.1,
+    "last_seen": "2026-04-12T10:34:44.570457+00:00"
+  },
+  "stock titan": {
+    "total_appearances": 3,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T03:19:58.424900+00:00"
+  },
+  "marketscreener.com": {
+    "total_appearances": 3,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T03:19:58.424900+00:00"
+  },
+  "tradingkey": {
+    "total_appearances": 3,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T03:19:58.424900+00:00"
+  },
+  "thestreet.com": {
+    "total_appearances": 2,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T02:05:07.844080+00:00"
+  },
+  "wsj": {
+    "total_appearances": 2,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T02:05:07.844080+00:00"
+  },
+  "barron's": {
+    "total_appearances": 2,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T02:05:07.844080+00:00"
+  },
+  "business insider": {
+    "total_appearances": 1,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T00:41:58.656216+00:00"
+  },
+  "stockstory": {
+    "total_appearances": 3,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T02:10:17.970746+00:00"
+  },
+  "qz.com": {
+    "total_appearances": 2,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T02:05:07.844080+00:00"
+  },
+  "intellectia ai": {
+    "total_appearances": 1,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T00:41:58.656216+00:00"
+  },
+  "mshale": {
+    "total_appearances": 1,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T00:41:58.656216+00:00"
+  },
+  "moneywise": {
+    "total_appearances": 2,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T02:05:07.844080+00:00"
+  },
+  "barchart": {
+    "total_appearances": 2,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T02:05:07.844080+00:00"
+  },
+  "the hill": {
+    "total_appearances": 1,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T02:05:07.844080+00:00"
+  },
+  "moneywise.com": {
+    "total_appearances": 1,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T02:05:07.844080+00:00"
+  },
+  "thestreet pro": {
+    "total_appearances": 1,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T02:05:07.844080+00:00"
+  },
+  "gurufocus": {
+    "total_appearances": 1,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T02:10:17.970746+00:00"
+  },
+  "the fly": {
+    "total_appearances": 1,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T02:10:17.970746+00:00"
+  },
+  "the news pakistan": {
+    "total_appearances": 1,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T05:58:10.365134+00:00"
+  },
+  "gcaptain": {
+    "total_appearances": 1,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T05:58:10.365134+00:00"
+  },
+  "wion": {
+    "total_appearances": 1,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T05:58:10.365134+00:00"
+  },
+  "india today": {
+    "total_appearances": 1,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T05:58:10.365134+00:00"
+  },
+  "businessday ng": {
+    "total_appearances": 1,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T05:58:10.365134+00:00"
+  },
+  "tradingview \u2014 track all markets": {
+    "total_appearances": 2,
+    "correlated_moves": 1,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:35:26.523715+00:00"
+  },
+  "finviz": {
+    "total_appearances": 1,
+    "correlated_moves": 0,
+    "total_engagement": 0.0,
+    "last_seen": "2026-04-12T10:34:44.570457+00:00"
+  }
+}

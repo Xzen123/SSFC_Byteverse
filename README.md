@@ -6,7 +6,7 @@ A full-stack AI stock prediction system that fuses real-time social signals, NLP
 
 ---
 
-## ⚡ Live Demo
+## Live Demo
 
 | Service | URL |
 |---------|-----|
@@ -16,7 +16,7 @@ A full-stack AI stock prediction system that fuses real-time social signals, NLP
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -31,13 +31,13 @@ A full-stack AI stock prediction system that fuses real-time social signals, NLP
                     │ HTTP
 ┌───────────────────▼─────────────────────────────────────────┐
 │              Python FastAPI ML Service                       │
-│   9-Layer prediction pipeline (see below)                    │
+│   9-Layer prediction pipeline (see below)                    │  (this layer is deployed but facing ram limit error on free tier on render.clone and install for better use)
 └─────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 🧠 9-Layer Prediction Pipeline
+## 9-Layer Prediction Pipeline
 
 | Layer | Name | What it does |
 |-------|------|--------------|
@@ -219,7 +219,7 @@ npm run dev
 
 ---
 
-## 🌐 Free Deployment (No Credit Card)
+##  Free Deployment (No Credit Card)
 
 | Service | Platform | Cost |
 |---------|----------|------|
@@ -297,7 +297,7 @@ Start Command: uvicorn main:app --host 0.0.0.0 --port 8000
 
 ---
 
-## 📦 Python Dependencies
+##  Python Dependencies
 
 ```txt
 fastapi uvicorn pydantic
@@ -313,7 +313,7 @@ feedparser requests beautifulsoup4
 
 ---
 
-## 🔧 Environment Variables
+##  Environment Variables
 
 ### Backend `.env`
 ```env
@@ -331,7 +331,7 @@ VITE_ML_URL=http://localhost:8000
 
 ---
 
-## 📊 Confidence Fusion Index (CFI)
+##Confidence Fusion Index (CFI)
 
 The CFI is a 7-signal weighted composite score (0–100) that measures prediction reliability:
 
@@ -376,7 +376,7 @@ CFI = w1·NLP Strength
 
 ---
 
-## 🏋️ Model Training
+## Model Training
 
 The ML ensemble trains on **38 tickers** across US, NSE, and global markets:
 
@@ -395,7 +395,7 @@ curl -X POST https://your-ml.onrender.com/predict/train
 
 ---
 
-## ⚠️ Disclaimer
+## Disclaimer
 
 This project is for **educational and research purposes only**.  
 It does **not** constitute financial advice.  
@@ -404,7 +404,7 @@ Always conduct your own due diligence before making investment decisions.
 
 ---
 
-## 📄 License
+## License
 
 MIT License — free to use, modify, and distribute.
 

@@ -21,7 +21,8 @@ async def get_authority_posts(
     Fetch news articles for a ticker, filter to authority-only posts,
     and run sentiment analysis on each post.
     """
-    if not ticker or len(ticker) > 10:
+    import re as _re
+    if not ticker or len(ticker) > 15 or not _re.match(r'^[A-Z0-9][A-Z0-9.\-]{0,14}$', ticker.upper()):
         raise HTTPException(status_code=400, detail="Invalid ticker symbol")
 
     ticker = ticker.upper()

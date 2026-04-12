@@ -37,12 +37,18 @@ def fetch_news_posts(ticker: str, company_name: str = "", max_results: int = 50)
         articles = data.get("articles", [])
         return [_normalize_article(a) for a in articles]
 
+    except requests.exceptions.HTTPError as e:
+        if "429" in str(e):
+            print(f"[NewsFetcher] GDELT rate-limited (429) for {ticker} — skipping (other sources active)")
+        else:
+            print(f"[NewsFetcher] GDELT HTTP error for {ticker}: {e}")
+        return []   # ← Return EMPTY, not fake news
     except requests.exceptions.Timeout:
-        print(f"[NewsFetcher] GDELT timeout for {ticker}")
-        return _get_sample_news(ticker)
+        print(f"[NewsFetcher] GDELT timeout for {ticker} — skipping")
+        return []
     except Exception as e:
         print(f"[NewsFetcher] GDELT error for {ticker}: {e}")
-        return _get_sample_news(ticker)
+        return []
 
 
 def _build_query(ticker: str, company_name: str) -> str:
@@ -106,45 +112,7 @@ def _domain_credibility(domain: str) -> float:
     return 0.5
 
 
-def _get_sample_news(ticker: str) -> List[Dict]:
-    """Return sample news posts as fallback when GDELT fails."""
-    now = datetime.now(timezone.utc)
-    samples = [
-        {
-            "id": f"sample_{ticker}_1",
-            "text": f"{ticker} CEO announces record quarterly earnings, beating analyst expectations",
-            "content": f"{ticker} CEO announces record quarterly earnings, beating analyst expectations",
-            "source": "reuters.com",
-            "author": "reuters.com",
-            "url": f"https://reuters.com/sample/{ticker}",
-            "published_at": (now - timedelta(hours=2)).isoformat(),
-            "credibility_hint": 0.9,
-            "platform": "news",
-            "engagement": {"views": 50000, "shares": 1200, "comments": 340},
-        },
-        {
-            "id": f"sample_{ticker}_2",
-            "text": f"SEC filing shows {ticker} expanding into new markets with strong growth guidance",
-            "content": f"SEC filing shows {ticker} expanding into new markets with strong growth guidance",
-            "source": "bloomberg.com",
-            "author": "bloomberg.com",
-            "url": f"https://bloomberg.com/sample/{ticker}",
-            "published_at": (now - timedelta(hours=6)).isoformat(),
-            "credibility_hint": 0.9,
-            "platform": "news",
-            "engagement": {"views": 32000, "shares": 800, "comments": 150},
-        },
-        {
-            "id": f"sample_{ticker}_3",
-            "text": f"Analysts upgrade {ticker} price target following strong product launch",
-            "content": f"Analysts upgrade {ticker} price target following strong product launch",
-            "source": "cnbc.com",
-            "author": "cnbc.com",
-            "url": f"https://cnbc.com/sample/{ticker}",
-            "published_at": (now - timedelta(hours=10)).isoformat(),
-            "credibility_hint": 0.8,
-            "platform": "news",
-            "engagement": {"views": 18000, "shares": 450, "comments": 90},
-        },
-    ]
-    return samples
+# _get_sample_news removed — fabricated articles biased sentiment and bypassed
+# real data signals. When GDELT is rate-limited or down, the system now
+# relies on the other 5 live sources (Google News, StockTwits, Reddit,
+# Yahoo Finance, X/Twitter) which are always active.

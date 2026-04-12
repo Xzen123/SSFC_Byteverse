@@ -1,4 +1,5 @@
 import pkgutil
+import importlib
 
 
 __all__ = []
@@ -6,11 +7,12 @@ __all__ = []
 
 def _import_modules():
 	prefixLen = len(__name__) + 1
-	for importer, moduleName, isPkg in pkgutil.iter_modules(__path__, prefix = f'{__name__}.'):
+	for importer, moduleName, isPkg in pkgutil.iter_modules(__path__, prefix=f'{__name__}.'):
 		assert not isPkg
 		moduleNameWithoutPrefix = moduleName[prefixLen:]
 		__all__.append(moduleNameWithoutPrefix)
-		module = importer.find_module(moduleName).load_module(moduleName)
+		# Python 3.12+ removed find_module/load_module — use importlib instead
+		module = importlib.import_module(moduleName)
 		globals()[moduleNameWithoutPrefix] = module
 
 

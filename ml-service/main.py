@@ -4,6 +4,16 @@ FastAPI application entry point
 """
 
 import os
+
+# Prevent OpenMP / BLAS thread explosion inside low-memory 512 MB cloud containers
+_low_mem_hint = os.environ.get("LOW_MEMORY_MODE", "").strip().lower()
+if _low_mem_hint in ("1", "true", "yes") or (
+    _low_mem_hint not in ("0", "false", "no")
+    and any(os.environ.get(k) for k in ("RENDER", "RAILWAY_ENVIRONMENT", "FLY_APP_NAME", "KOYEB_APP_NAME"))
+):
+    for _env_key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS", "LOKY_MAX_CPU_COUNT"):
+        os.environ.setdefault(_env_key, "1")
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
@@ -11,13 +21,13 @@ import asyncio
 
 from routers import predict, stock, posts, whatif, search
 from routers import ws_live                          # ← L9 WebSocket live feed
-from services.ml_model import is_model_trained, load_models, train_models
-from services.sentiment import _get_finbert
+from services.ml_model import is_model_trained, load_models, train_models, is_low_memory_mode
+from services.sentiment import _get_finbert, should_use_local_finbert
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Startup: load or train XGBoost models and warm FinBERT in background."""
+    """Startup: load or train ML models cleanly within memory constraints."""
     print("[Startup] Loading ML models...")
     loop = asyncio.get_running_loop()   # get_event_loop() is deprecated in Python 3.10+
     if is_model_trained():
@@ -27,7 +37,8 @@ async def lifespan(app: FastAPI):
         print("[Startup] No saved models found - training in background...")
         loop.run_in_executor(None, train_models)
         print("[Startup] Training started. Using formula fallback until complete.")
-    loop.run_in_executor(None, _get_finbert)
+    if not is_low_memory_mode() and should_use_local_finbert():
+        loop.run_in_executor(None, _get_finbert)
     yield
     print("[Shutdown] ML Service shutting down")
 
@@ -43,17 +54,18 @@ app = FastAPI(
 
 # CORS — allow requests from configured backend/frontend origins
 _allowed_origins = [
-    o.strip()
+    o.strip().rstrip("/")
     for o in os.environ.get(
         "ALLOWED_ORIGINS",
         "http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:3001",
     ).split(",")
     if o.strip()
 ]
+_allow_all_origins = "*" in _allowed_origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_allowed_origins,
-    allow_credentials=True,
+    allow_origins=["*"] if _allow_all_origins else _allowed_origins,
+    allow_credentials=not _allow_all_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )

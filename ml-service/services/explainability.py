@@ -84,6 +84,37 @@ FEATURE_NAMES = [
 ]
 
 
+def _native_xgb_treeshap(model, feature_vector: List[float]) -> Optional[Dict]:
+    """Compute exact C++ TreeSHAP contributions via XGBoost pred_contribs (zero shap/numba RAM)."""
+    try:
+        import xgboost as xgb
+        X = np.array([feature_vector], dtype=np.float32)
+        dmat = xgb.DMatrix(X)
+        contribs = model.get_booster().predict(dmat, pred_contribs=True)
+        # Multi-class shape: (1, n_classes, n_features + 1) -> class 2 = UP
+        if isinstance(contribs, np.ndarray) and contribs.ndim == 3 and contribs.shape[1] >= 3:
+            up_row = contribs[0, 2, :]
+        elif isinstance(contribs, np.ndarray) and contribs.ndim == 2:
+            up_row = contribs[0, :]
+        else:
+            return None
+
+        vals = up_row[:-1]
+        base_val = float(up_row[-1])
+        n = min(len(FEATURE_NAMES), len(vals))
+        shap_dict = {FEATURE_NAMES[i]: round(float(vals[i]), 5) for i in range(n)}
+        sorted_feats = sorted(shap_dict.items(), key=lambda x: abs(x[1]), reverse=True)
+        return {
+            "shap_values": shap_dict,
+            "top_positive_features": [f for f, v in sorted_feats if v > 0][:3],
+            "top_negative_features": [f for f, v in sorted_feats if v < 0][:3],
+            "base_value": round(base_val, 5),
+            "method": "xgb_native_treeshap",
+        }
+    except Exception:
+        return None
+
+
 def compute_shap_values(
     model,
     feature_vector: List[float],
@@ -108,6 +139,11 @@ def compute_shap_values(
     """
     if model is None:
         return _fallback_attribution(feature_vector)
+
+    from services.ml_model import is_low_memory_mode
+    if is_low_memory_mode():
+        native = _native_xgb_treeshap(model, feature_vector)
+        return native if native is not None else _fallback_attribution(feature_vector)
 
     try:
         X = np.array([feature_vector], dtype=np.float32)
@@ -150,10 +186,12 @@ def compute_shap_values(
         }
 
     except ImportError:
-        return _fallback_attribution(feature_vector)
+        native = _native_xgb_treeshap(model, feature_vector)
+        return native if native is not None else _fallback_attribution(feature_vector)
     except Exception as e:
         print(f"[Explainability] SHAP error: {e}")
-        return _fallback_attribution(feature_vector)
+        native = _native_xgb_treeshap(model, feature_vector)
+        return native if native is not None else _fallback_attribution(feature_vector)
 
 
 def compute_temporal_shap(
@@ -206,44 +244,46 @@ def compute_shap_interactions(
     if model is None:
         return []
     try:
-        import shap
-        X = np.array([feature_vector], dtype=np.float32)
-        explainer = get_cached_explainer(timeframe, model)
+        from services.ml_model import is_low_memory_mode
+        if not is_low_memory_mode():
+            import shap
+            X = np.array([feature_vector], dtype=np.float32)
+            explainer = get_cached_explainer(timeframe, model)
 
-        # Try native interaction values
-        try:
-            interactions = explainer.shap_interaction_values(X)
-            # Shape: (1, n_features, n_features, n_classes) or (1, n, n) for binary
-            if isinstance(interactions, np.ndarray):
-                if interactions.ndim == 4:
-                    ia = interactions[0, :, :, 2]  # UP class
-                elif interactions.ndim == 3:
-                    ia = interactions[0, :, :]     # first sample
-                else:
-                    raise ValueError("Unexpected interaction shape")
+            # Try native interaction values
+            try:
+                interactions = explainer.shap_interaction_values(X)
+                # Shape: (1, n_features, n_features, n_classes) or (1, n, n) for binary
+                if isinstance(interactions, np.ndarray):
+                    if interactions.ndim == 4:
+                        ia = interactions[0, :, :, 2]  # UP class
+                    elif interactions.ndim == 3:
+                        ia = interactions[0, :, :]     # first sample
+                    else:
+                        raise ValueError("Unexpected interaction shape")
 
-                n = min(len(FEATURE_NAMES), ia.shape[0])
-                # Find top-2 off-diagonal interactions
-                results = []
-                seen = set()
-                for i in range(n):
-                    for j in range(i+1, n):
-                        val = float(ia[i, j])
-                        if abs(val) > 0.001:
-                            pair = (FEATURE_NAMES[i], FEATURE_NAMES[j])
-                            if pair not in seen:
-                                seen.add(pair)
-                                results.append({
-                                    "feat_a": FEATURE_NAMES[i],
-                                    "feat_b": FEATURE_NAMES[j],
-                                    "interaction_value": round(val, 5),
-                                    "direction": "SYNERGISTIC" if val > 0 else "ANTAGONISTIC",
-                                })
-                return sorted(results, key=lambda x: abs(x["interaction_value"]), reverse=True)[:5]
-        except Exception:
-            pass  # fall through to product approximation
+                    n = min(len(FEATURE_NAMES), ia.shape[0])
+                    # Find top-2 off-diagonal interactions
+                    results = []
+                    seen = set()
+                    for i in range(n):
+                        for j in range(i+1, n):
+                            val = float(ia[i, j])
+                            if abs(val) > 0.001:
+                                pair = (FEATURE_NAMES[i], FEATURE_NAMES[j])
+                                if pair not in seen:
+                                    seen.add(pair)
+                                    results.append({
+                                        "feat_a": FEATURE_NAMES[i],
+                                        "feat_b": FEATURE_NAMES[j],
+                                        "interaction_value": round(val, 5),
+                                        "direction": "SYNERGISTIC" if val > 0 else "ANTAGONISTIC",
+                                    })
+                    return sorted(results, key=lambda x: abs(x["interaction_value"]), reverse=True)[:5]
+            except Exception:
+                pass  # fall through to product approximation
 
-        # Fallback: product approximation
+        # Product approximation (also handles low-memory / lite mode without shap)
         shap_result = compute_shap_values(model, feature_vector, timeframe)
         shap_vals = shap_result.get("shap_values", {})
         sorted_feats = sorted(shap_vals.items(), key=lambda x: abs(x[1]), reverse=True)
@@ -259,8 +299,6 @@ def compute_shap_interactions(
                     })
         return sorted(interactions, key=lambda x: abs(x["interaction_value"]), reverse=True)[:5]
 
-    except ImportError:
-        return []
     except Exception:
         return []
 

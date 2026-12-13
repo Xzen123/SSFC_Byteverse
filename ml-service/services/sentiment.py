@@ -44,6 +44,49 @@ _HF_MIRRORS = [
 ]
 
 
+def _finbert_mode() -> str:
+    return os.environ.get("SSFC_FINBERT_MODE", "auto").strip().lower()
+
+
+def should_use_local_finbert() -> bool:
+    """Skip loading ~689 MB PyTorch FinBERT weights in constrained 512 MB cloud environments."""
+    mode = _finbert_mode()
+    if mode in ("off", "false", "disabled", "api"):
+        return False
+    if mode == "local":
+        return True
+    from services.ml_model import is_low_memory_mode
+    return not is_low_memory_mode()
+
+
+def _score_finbert_api(text: str):
+    """Zero-local-RAM FinBERT classification via HuggingFace Router Inference API when HF_TOKEN is set."""
+    token = os.environ.get("HF_TOKEN", "").strip()
+    if not token:
+        return None
+    try:
+        import requests
+        url = f"https://router.huggingface.co/hf-inference/models/{_FINBERT_MODEL}"
+        resp = requests.post(
+            url,
+            headers={"Authorization": f"Bearer {token}"},
+            json={"inputs": text[:512]},
+            timeout=3.0,
+        )
+        if resp.status_code != 200:
+            return None
+        data = resp.json()
+        items = data[0] if isinstance(data, list) and data and isinstance(data[0], list) else data
+        if not isinstance(items, list) or not items:
+            return None
+        best = max(items, key=lambda x: float(x.get("score", 0)))
+        label = str(best.get("label", "")).lower()
+        conf = float(best.get("score", 0))
+        return conf if label == "positive" else (-conf if label == "negative" else 0.0)
+    except Exception:
+        return None
+
+
 def _try_load_finbert(hf_endpoint: str | None) -> object | None:
     """Attempt to load FinBERT pipeline with a specific HF endpoint."""
     import os
@@ -86,6 +129,12 @@ def _get_finbert():
     with _finbert_lock:
         if _finbert_attempted:
             return _finbert_pipeline
+
+        if not should_use_local_finbert():
+            _finbert_attempted = True
+            mode_note = "HF Inference API" if os.environ.get("HF_TOKEN") else "Enhanced VADER + FinLex (0 MB overhead)"
+            print(f"[Sentiment] Low-memory FinBERT mode active — skipping local PyTorch weights ({mode_note})")
+            return None
 
         try:
             import transformers  # noqa — check it's installed
@@ -348,21 +397,21 @@ def analyze_sentiment(text: str, use_finbert: bool = True) -> Dict:
     blob = TextBlob(text)
     tb_polarity = blob.sentiment.polarity
 
-    # ── FinBERT (optional) ────────────────────────────────────────────────────
+    # ── FinBERT (local pipeline OR zero-RAM HF Inference API when HF_TOKEN set) ─
     finbert_score = None
-    finbert_weight = 0.0
     if use_finbert:
-        fb = _get_finbert()
-        if fb is not None:
-            try:
-                result = fb(text[:512])[0]
-                label = result["label"].lower()
-                conf = result["score"]
-                # Map FinBERT labels: positive/negative/neutral
-                finbert_score = conf if label == "positive" else (-conf if label == "negative" else 0.0)
-                finbert_weight = 0.40  # FinBERT gets 40% weight when available
-            except Exception:
-                finbert_score = None
+        if should_use_local_finbert():
+            fb = _get_finbert()
+            if fb is not None:
+                try:
+                    result = fb(text[:512])[0]
+                    label = result["label"].lower()
+                    conf = result["score"]
+                    finbert_score = conf if label == "positive" else (-conf if label == "negative" else 0.0)
+                except Exception:
+                    finbert_score = None
+        elif _finbert_mode() != "off":
+            finbert_score = _score_finbert_api(text)
 
     # ── Composite ─────────────────────────────────────────────────────────────
     if finbert_score is not None:

@@ -456,22 +456,37 @@ async def sector_predictions():
 async def model_status():
     """Check XGBoost+RF+LightGBM ensemble model status."""
     trained = is_model_trained()
-    from services.ml_model import _lgb_models, _calibrators
+    from services.ml_model import _rf_models, _lgb_models, _calibrators, is_low_memory_mode
+    rf_loaded = len(_rf_models)
     lgb_loaded = len(_lgb_models)
     cal_loaded = len(_calibrators)
+    low_mem = is_low_memory_mode()
+    if trained and rf_loaded > 0 and lgb_loaded > 0:
+        model_type = "xgb_rf_lgb_v7_calibrated"
+    elif trained and lgb_loaded > 0:
+        model_type = "xgb_lgb_v7_calibrated"
+    elif trained:
+        model_type = "xgb_rf_v7" if rf_loaded > 0 else "xgb_v7"
+    else:
+        model_type = "weighted_formula"
     return {
         "model_trained": trained,
-        "model_type": f"xgb_rf_lgb_v7_calibrated" if (trained and lgb_loaded > 0) else
-                      ("xgb_rf_v7" if trained else "weighted_formula"),
+        "model_type": model_type,
         "features": 36,
         "timeframes": ["1h", "4h", "24h"],
         "layers_active": ["L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9"],
         "training_version": "v7",
+        "rf_models_loaded": rf_loaded,
         "lgb_models_loaded": lgb_loaded,
         "calibrators_loaded": cal_loaded,
+        "low_memory_mode": low_mem,
         "status": "ready" if trained else "training_pending",
         "data_sources": ["GDELT", "Google News", "X/Twitter", "StockTwits", "Reddit", "Yahoo"],
-        "note": "v7: XGB+RF+LGB ensemble + Isotonic calibration + 36 engineered features",
+        "note": (
+            "v7 lite: XGB+LGB ensemble + Isotonic calibration + native TreeSHAP (<512 MB RAM)"
+            if low_mem
+            else "v7: XGB+RF+LGB ensemble + Isotonic calibration + 36 engineered features"
+        ),
         "sentiment_model": "finbert_vader_lexicon",
         "model_version":    "v7",
         "trained_tickers":  38,

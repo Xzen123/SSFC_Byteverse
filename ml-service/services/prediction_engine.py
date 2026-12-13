@@ -20,7 +20,7 @@ from services.time_decay import compute_time_decay
 from services.technical_indicators import compute_indicators
 from services.ml_model import (
     build_feature_vector, predict_with_model,
-    is_model_trained, load_models,
+    is_model_trained, load_models, is_low_memory_mode,
     _models, _rf_models, _lgb_models,
 )
 from services.ultimatum_detector import get_aggregate_ultimatum_score
@@ -512,7 +512,7 @@ def run_prediction(
 
     risk_level = _compute_risk(predictions, conflicts, anomalies, bot_result)
 
-    return {
+    result = {
         "ticker": ticker.upper(),
         "predictions": predictions,
         # Layer 2
@@ -550,6 +550,10 @@ def run_prediction(
         "data_sources": _get_data_sources(scored_posts),
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }
+    if is_low_memory_mode():
+        import gc
+        gc.collect()
+    return result
 
 
 # ── Helpers ─────────────────────────────────────────────────────────────────────

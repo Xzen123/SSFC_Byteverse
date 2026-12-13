@@ -49,6 +49,7 @@ Feature vector (36 dimensions):
 Training labels: per-stock ATR-scaled thresholds (unchanged).
 """
 
+import gc
 import os
 import math
 import json
@@ -149,6 +150,26 @@ FEATURE_NAMES = [
 ]
 
 
+def is_low_memory_mode() -> bool:
+    """Detect constrained RAM hosts (e.g. Render 512 MB) or explicit LOW_MEMORY_MODE."""
+    val = os.environ.get("LOW_MEMORY_MODE", "").strip().lower()
+    if val in ("1", "true", "yes"):
+        return True
+    if val in ("0", "false", "no"):
+        return False
+    if any(os.environ.get(k) for k in ("RENDER", "RAILWAY_ENVIRONMENT", "FLY_APP_NAME", "KOYEB_APP_NAME")):
+        return True
+    for cg_path in ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"):
+        try:
+            with open(cg_path, "r") as f:
+                raw = f.read().strip()
+            if raw.isdigit() and int(raw) <= 768 * 1024 * 1024:
+                return True
+        except OSError:
+            pass
+    return False
+
+
 def is_model_trained() -> bool:
     return all(os.path.exists(p) for p in _MODEL_FILES.values())
 
@@ -191,11 +212,14 @@ def load_models() -> bool:
         if loaded is not None:
             _models[tf] = loaded
 
-    for tf in ["1h", "4h", "24h"]:
-        rf_path = _MODEL_FILES[tf].replace(".pkl", "_rf.pkl")
-        loaded = _load_optional(rf_path, f"RF:{tf}")
-        if loaded is not None:
-            _rf_models[tf] = loaded
+    if not is_low_memory_mode():
+        for tf in ["1h", "4h", "24h"]:
+            rf_path = _MODEL_FILES[tf].replace(".pkl", "_rf.pkl")
+            loaded = _load_optional(rf_path, f"RF:{tf}")
+            if loaded is not None:
+                _rf_models[tf] = loaded
+    else:
+        print("[MLModel] Low-memory mode active — skipping RF pickles (~110 MB saved)")
 
     # v6/v7: LightGBM + calibrators (isolated per file so legacy RF errors don't block them)
     for tf, path in _LGB_MODEL_FILES.items():
@@ -218,6 +242,7 @@ def load_models() -> bool:
             f"(RF: {len(_rf_models)}/3, LGB: {len(_lgb_models)}/3, "
             f"Calibrators: {len(_calibrators)}/3)"
         )
+    gc.collect()
     return _models_trained
 
 

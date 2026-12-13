@@ -46,9 +46,28 @@ async def whatif_simulation(request: WhatIfRequest):
     sectors_hit = entities.get("sectors", [])
     geo_risk = entities.get("geo_risk_level", "NONE")
 
+    # Apply macro-event directional prior if classifier scores a terse shock neutral
+    scenario_l = scenario.lower()
+    if abs(composite) < 0.15:
+        bearish_macro = (
+            "raise rate", "raises rate", "rate hike", "basis point", "bps",
+            "tightening", "hawkish", "tariff", "sanction", "recession",
+            "default", "inflation surge", "crash", "downgrade", "cut oil", "cuts oil",
+        )
+        bullish_macro = (
+            "cut rate", "cuts rate", "rate cut", "stimulus", "easing",
+            "dovish", "qe", "boom", "tax cut",
+        )
+        if any(k in scenario_l for k in bearish_macro):
+            composite = -0.45
+            if risk_tier == "LOW":
+                risk_tier = "MEDIUM"
+        elif any(k in scenario_l for k in bullish_macro):
+            composite = 0.45
+
     # ── Compute sector impacts ─────────────────────────────────────────────────
     sector_impacts = _compute_sector_impacts(
-        scenario_lower=scenario.lower(),
+        scenario_lower=scenario_l,
         composite=composite,
         sectors_hit=sectors_hit,
         risk_tier=risk_tier,
@@ -160,11 +179,17 @@ def _compute_sector_impacts(
 
         trend = "UP" if impact_24h > 0.1 else ("DOWN" if impact_24h < -0.1 else "STABLE")
 
+        def _fmt_pct(val: float) -> str:
+            rounded = round(val, 1)
+            if abs(rounded) < 0.05:
+                return "0.0%"
+            return f"{'+' if rounded > 0 else ''}{rounded:.1f}%"
+
         impacts.append({
             "sector": cfg["name"],
-            "1h": f"{'+' if impact_1h >= 0 else ''}{impact_1h:.1f}%",
-            "4h": f"{'+' if impact_4h >= 0 else ''}{impact_4h:.1f}%",
-            "24h": f"{'+' if impact_24h >= 0 else ''}{impact_24h:.1f}%",
+            "1h": _fmt_pct(impact_1h),
+            "4h": _fmt_pct(impact_4h),
+            "24h": _fmt_pct(impact_24h),
             "confidence": confidence,
             "trend": trend,
             "relevance": round(relevance, 2),

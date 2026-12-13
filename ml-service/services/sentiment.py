@@ -15,6 +15,7 @@ from textblob import TextBlob
 from typing import Dict, List
 import json
 import os
+import threading
 
 # Load high-impact keywords
 _ACCOUNTS_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "authority_accounts.json")
@@ -75,31 +76,39 @@ def _try_load_finbert(hf_endpoint: str | None) -> object | None:
             del os.environ["HF_ENDPOINT"]
 
 
+_finbert_lock = threading.Lock()
+
+
 def _get_finbert():
     global _finbert_pipeline, _finbert_attempted
     if _finbert_attempted:
         return _finbert_pipeline
-    _finbert_attempted = True
+    with _finbert_lock:
+        if _finbert_attempted:
+            return _finbert_pipeline
 
-    try:
-        import transformers  # noqa — check it's installed
-    except ImportError as e:
-        print(f"[Sentiment] ⚠️ FinBERT unavailable ({e}) — using Enhanced VADER")
-        return None
-
-    # Try each mirror in order (stops at first success)
-    for mirror in _HF_MIRRORS:
         try:
-            pipe = _try_load_finbert(mirror)
-            if pipe is not None:
-                _finbert_pipeline = pipe
-                return _finbert_pipeline
-        except Exception:
-            continue
+            import transformers  # noqa — check it's installed
+        except ImportError as e:
+            _finbert_attempted = True
+            print(f"[Sentiment] ⚠️ FinBERT unavailable ({e}) — using Enhanced VADER")
+            return None
 
-    print("[Sentiment] ⚠️ FinBERT load failed (network blocked) — using Enhanced VADER+TextBlob")
-    _finbert_pipeline = None
-    return None
+        # Try each mirror in order (stops at first success)
+        for mirror in _HF_MIRRORS:
+            try:
+                pipe = _try_load_finbert(mirror)
+                if pipe is not None:
+                    _finbert_pipeline = pipe
+                    _finbert_attempted = True
+                    return _finbert_pipeline
+            except Exception:
+                continue
+
+        print("[Sentiment] ⚠️ FinBERT load failed (network blocked) — using Enhanced VADER+TextBlob")
+        _finbert_pipeline = None
+        _finbert_attempted = True
+        return None
 
 
 

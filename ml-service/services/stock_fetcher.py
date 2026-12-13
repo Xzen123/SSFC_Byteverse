@@ -5,7 +5,7 @@ Fetches OHLCV data, richer fundamentals, and computes basic stats.
 
 import yfinance as yf
 import pandas as pd
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 import json
 
@@ -76,7 +76,7 @@ def fetch_stock_data(ticker: str, period: str = "5d", interval: str = "1h") -> d
             "change_pct": change_pct,
             "price_history": price_history,
             "info": info,
-            "fetched_at": datetime.utcnow().isoformat(),
+            "fetched_at": datetime.now(timezone.utc).isoformat(),
             "source": "yfinance",
             "currency": raw.get("currency", "USD") if info else "USD",
             "exchange": raw.get("exchange", "") if info else "",
@@ -96,7 +96,7 @@ def _get_sample_stock_data(ticker: str) -> dict:
     }.get(ticker.upper(), 100.0)
 
     price_history = []
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     price = base_price
 
     for i in range(120, 0, -1):
@@ -116,19 +116,24 @@ def _get_sample_stock_data(ticker: str) -> dict:
     prev = price_history[-2]["close"]
     change = round(current - prev, 2)
 
+    upper = ticker.upper()
+    currency = "INR" if upper.endswith((".NS", ".BO")) else "USD"
+
     return {
-        "ticker": ticker.upper(),
+        "ticker": upper,
         "current_price": current,
         "change": change,
         "change_pct": round((change / prev) * 100, 2),
         "price_history": price_history,
         "info": {
-            "name": f"{ticker.upper()} Corp",
+            "name": f"{upper} Corp",
             "sector": "Technology",
             "pe_ratio": 25.0,
             "beta": 1.2,
             "current_price": current,
         },
-        "fetched_at": datetime.utcnow().isoformat(),
-        "source": "sample_data",
+        "fetched_at": now.isoformat(),
+        "source": "fallback",
+        "currency": currency,
+        "exchange": "NSE" if upper.endswith(".NS") else ("BSE" if upper.endswith(".BO") else ""),
     }

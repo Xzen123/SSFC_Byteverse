@@ -60,10 +60,6 @@ from services.trust_tracker import record_prediction_session, get_all_stats
 
 router = APIRouter()
 
-# Load models on import
-if not _models_trained:
-    load_models()
-
 
 class PredictRequest(BaseModel):
     ticker: str = Field(..., description="Stock ticker symbol (e.g., AAPL)")
@@ -245,10 +241,14 @@ async def predict_stock(request: PredictRequest, background_tasks: BackgroundTas
                     "entity_count": (p.get("entities") or {}).get("entity_count", 0),
                 },
 
-                # Ultimatum flag
+                # Ultimatum flag (supports both ultimatum_detected/ultimatum_score and detected/score)
                 "ultimatum": {
-                    "detected": (p.get("ultimatum") or {}).get("detected", False),
-                    "score":    (p.get("ultimatum") or {}).get("score", 0),
+                    "detected": (p.get("ultimatum") or {}).get(
+                        "ultimatum_detected", (p.get("ultimatum") or {}).get("detected", False)
+                    ),
+                    "score": (p.get("ultimatum") or {}).get(
+                        "ultimatum_score", (p.get("ultimatum") or {}).get("score", 0)
+                    ),
                 },
             }
             for p in enriched_posts
@@ -325,7 +325,11 @@ def _compute_sector_entry(cfg: dict, posts: list) -> dict:
         return {
             "sector": cfg["sector"], "color": cfg["color"], "tickers": cfg["tickers"],
             "1h": "0.0%", "4h": "0.0%", "24h": "0.0%",
-            "conf": 38, "trend": "STABLE", "posts_analyzed": 0,
+            "conf": 38, "trend": "STABLE",
+            "sentiment_score": 0.0,
+            "risk_level": "LOW",
+            "beta": cfg["beta"],
+            "posts_analyzed": 0,
         }
 
     posts_with_sent = batch_analyze(posts)
@@ -342,7 +346,8 @@ def _compute_sector_entry(cfg: dict, posts: list) -> dict:
         conf = int(min(92, 40 + agreement * 52 + min(len(scores), 15) * 0.8))
 
     ult = get_aggregate_ultimatum_score(posts_with_sent)
-    ult_boost = 1.0 + ult.get("max_score", 0) * 0.5
+    max_ult = ult.get("max_score", 0)
+    ult_boost = 1.0 + max_ult * 0.5
     beta = cfg["beta"]
 
     raw_1h  = avg_sent * beta * 100 * 0.20 * ult_boost
@@ -350,11 +355,22 @@ def _compute_sector_entry(cfg: dict, posts: list) -> dict:
     raw_24h = avg_sent * beta * 100 * 1.20 * ult_boost
     trend = "UP" if raw_24h > 0.1 else ("DOWN" if raw_24h < -0.1 else "STABLE")
 
+    if max_ult >= 0.7 or abs(raw_24h) >= 4.0:
+        risk_level = "CRITICAL"
+    elif max_ult >= 0.45 or abs(raw_24h) >= 2.0:
+        risk_level = "HIGH"
+    elif abs(raw_24h) >= 0.8:
+        risk_level = "MEDIUM"
+    else:
+        risk_level = "LOW"
+
     return {
         "sector": cfg["sector"], "color": cfg["color"], "tickers": cfg["tickers"],
         "1h": fmt(raw_1h), "4h": fmt(raw_4h), "24h": fmt(raw_24h),
         "conf": conf, "trend": trend,
         "sentiment_score": round(avg_sent, 4),
+        "risk_level": risk_level,
+        "beta": beta,
         "posts_analyzed": len(scores),
     }
 
@@ -412,13 +428,17 @@ async def sector_predictions():
             results.append({
                 "sector": cfg["sector"], "color": cfg["color"], "tickers": cfg["tickers"],
                 "1h": "0.0%", "4h": "0.0%", "24h": "0.0%",
-                "conf": 35, "trend": "STABLE", "posts_analyzed": 0,
+                "conf": 35, "trend": "STABLE",
+                "sentiment_score": 0.0,
+                "risk_level": "LOW",
+                "beta": cfg["beta"],
+                "posts_analyzed": 0,
             })
 
     payload = {
         "title": "24h Sector Predictions (Live · SSFC Engine)",
         "sectors": results,
-        "generated_at": datetime.datetime.utcnow().isoformat(),
+        "generated_at": datetime.datetime.now(timezone.utc).isoformat(),
         "source": "ssfc_gnews_sentiment",
         "cache_ttl_seconds": _SECTOR_CACHE_TTL,
     }
@@ -544,27 +564,36 @@ def _run_train_thread(force: bool = False):
 
 
 
+@router.get("/retrain-status")
+async def retrain_status():
+    """Return latest background training/retraining status persisted on disk."""
+    status = _read_status()
+    return status or {"state": "idle", "detail": "No training job recorded."}
+
+
 @router.post("/train")
 async def trigger_training():
-    """Manually trigger v6 model training in a persistent background thread."""
+    """Manually trigger v7 model training in a persistent background thread."""
     t = threading.Thread(target=_run_train_thread, args=(False,), daemon=False)
     t.start()
-    return {"message": "v6 training started (XGB+RF+LGB | Isotonic calibration | 38 tickers).",
+    return {"message": "v7 training started (XGB+RF+LGB | Isotonic calibration | 38 tickers).",
+            "training_version": "v7",
+            "features": 36,
             "status_url": "/predict/model-status"}
 
 
 @router.post("/retrain")
 async def force_retrain_endpoint():
     """
-    Force-delete existing models and retrain v6 from scratch.
+    Force-delete existing models and retrain v7 from scratch.
     Runs in a daemon=False thread — NOT cancelled on server shutdown.
     """
     t = threading.Thread(target=_run_train_thread, args=(True,), daemon=False)
     t.start()
     return {
-        "message": "Stale models deleted. v6 retrain started in persistent background thread.",
+        "message": "Stale models deleted. v7 retrain started in persistent background thread.",
         "note":    "Training survives server shutdown — models saved on disk when complete.",
-        "training_version": "v6",
-        "universe": "38 tickers (US+NSE+global) × 2yr hourly | 26 features | ATR thresholds | Isotonic calibration",
+        "training_version": "v7",
+        "universe": "38 tickers (US+NSE+global) × 2yr hourly | 36 features | ATR thresholds | Isotonic calibration",
         "status_url": "/predict/model-status",
     }

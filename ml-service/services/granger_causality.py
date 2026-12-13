@@ -421,10 +421,14 @@ def compute_granger_causality(
         effective_maxlag = max(2, min(max_lag, max(2, n_pts // 4)))
         best_p, best_lag = 1.0, 1
 
+        import inspect
         from statsmodels.tsa.stattools import grangercausalitytests
+        gc_kwargs = {"maxlag": effective_maxlag}
+        if "verbose" in inspect.signature(grangercausalitytests).parameters:
+            gc_kwargs["verbose"] = False
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            results = grangercausalitytests(data, maxlag=effective_maxlag, verbose=False)
+            results = grangercausalitytests(data, **gc_kwargs)
 
         for lag, result in results.items():
             p_val = result[0]["ssr_ftest"][1]

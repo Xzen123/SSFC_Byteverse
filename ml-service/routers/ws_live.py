@@ -99,6 +99,8 @@ async def _fetch_and_stream(ticker: str, ws: WebSocket):
                     continue  # skip near-neutral posts
 
                 ult = p.get("ultimatum", {})
+                ult_detected = ult.get("ultimatum_detected", ult.get("detected", False))
+                ult_score = ult.get("ultimatum_score", ult.get("score", 0))
                 msg = {
                     "type": "post",
                     "data": {
@@ -113,8 +115,8 @@ async def _fetch_and_stream(ticker: str, ws: WebSocket):
                             "risk_tier":       s.get("risk_tier", "LOW"),
                         },
                         "ultimatum": {
-                            "detected": ult.get("detected", False),
-                            "score":    round(ult.get("score", 0), 4),
+                            "detected": ult_detected,
+                            "score":    round(ult_score, 4),
                         },
                         "entities": {
                             "countries": (p.get("entities") or {}).get("countries", []),
@@ -127,7 +129,7 @@ async def _fetch_and_stream(ticker: str, ws: WebSocket):
                 }
 
                 # Flag high-impact as alert
-                if s.get("risk_tier") in ("HIGH", "CRITICAL") or ult.get("detected"):
+                if s.get("risk_tier") in ("HIGH", "CRITICAL") or ult_detected:
                     msg["type"] = "alert"
 
                 await ws.send_json(msg)

@@ -153,34 +153,72 @@ def is_model_trained() -> bool:
     return all(os.path.exists(p) for p in _MODEL_FILES.values())
 
 
+def _is_valid_calibrator(cal) -> bool:
+    """Return True only when all 3 classes have non-degenerate isotonic calibrators."""
+    if not isinstance(cal, dict) or not all(c in cal for c in (0, 1, 2)):
+        return False
+    try:
+        for c in (0, 1, 2):
+            p_lo = float(cal[c].predict([0.05])[0])
+            p_hi = float(cal[c].predict([0.95])[0])
+            if p_lo > 0.99 and p_hi > 0.99:
+                return False
+        return True
+    except Exception:
+        return False
+
+
+def _load_optional(path: str, label: str):
+    """Load one joblib artifact without aborting sibling model loads on version mismatch."""
+    if not os.path.exists(path):
+        return None
+    try:
+        return joblib.load(path)
+    except Exception as e:
+        print(f"[MLModel] Skipping {label} ({e})")
+        return None
+
+
 def load_models() -> bool:
     global _models, _rf_models, _lgb_models, _calibrators, _models_trained
-    try:
-        for tf, path in _MODEL_FILES.items():
-            if os.path.exists(path):
-                _models[tf] = joblib.load(path)
-        for tf in ["1h", "4h", "24h"]:
-            rf_path = _MODEL_FILES[tf].replace(".pkl", "_rf.pkl")
-            if os.path.exists(rf_path):
-                _rf_models[tf] = joblib.load(rf_path)
-        # v6: LightGBM + calibrators (optional — don't fail if absent)
-        for tf, path in _LGB_MODEL_FILES.items():
-            if os.path.exists(path):
-                _lgb_models[tf] = joblib.load(path)
-        for tf, path in _CALIBRATOR_FILES.items():
-            if os.path.exists(path):
-                _calibrators[tf] = joblib.load(path)
-        _models_trained = len(_models) == 3
-        if _models_trained:
-            print(
-                f"[MLModel] ✅ Loaded models from disk "
-                f"(RF: {len(_rf_models)}/3, LGB: {len(_lgb_models)}/3, "
-                f"Calibrators: {len(_calibrators)}/3)"
-            )
-        return _models_trained
-    except Exception as e:
-        print(f"[MLModel] Failed to load models: {e}")
-        return False
+    _models.clear()
+    _rf_models.clear()
+    _lgb_models.clear()
+    _calibrators.clear()
+
+    for tf, path in _MODEL_FILES.items():
+        loaded = _load_optional(path, f"XGB:{tf}")
+        if loaded is not None:
+            _models[tf] = loaded
+
+    for tf in ["1h", "4h", "24h"]:
+        rf_path = _MODEL_FILES[tf].replace(".pkl", "_rf.pkl")
+        loaded = _load_optional(rf_path, f"RF:{tf}")
+        if loaded is not None:
+            _rf_models[tf] = loaded
+
+    # v6/v7: LightGBM + calibrators (isolated per file so legacy RF errors don't block them)
+    for tf, path in _LGB_MODEL_FILES.items():
+        loaded = _load_optional(path, f"LGB:{tf}")
+        if loaded is not None:
+            _lgb_models[tf] = loaded
+
+    for tf, path in _CALIBRATOR_FILES.items():
+        loaded = _load_optional(path, f"Calibrator:{tf}")
+        if loaded is not None:
+            if _is_valid_calibrator(loaded):
+                _calibrators[tf] = loaded
+            else:
+                print(f"[MLModel] Skipping degenerate calibrator for {tf}")
+
+    _models_trained = len(_models) == 3
+    if _models_trained:
+        print(
+            f"[MLModel] ✅ Loaded models from disk "
+            f"(RF: {len(_rf_models)}/3, LGB: {len(_lgb_models)}/3, "
+            f"Calibrators: {len(_calibrators)}/3)"
+        )
+    return _models_trained
 
 
 def train_models() -> bool:
@@ -211,34 +249,33 @@ def train_models() -> bool:
             print("[MLModel] ⚠️  LightGBM not installed — using XGB+RF (2-model ensemble)")
             print("[MLModel]    Install with: pip install lightgbm")
 
-        print("[MLModel] ⚡ v6 training: 26 features | 38 tickers | ATR thresholds | "
+        print(f"[MLModel] ⚡ v7 training: {N_FEATURES} features | {len(_TRAIN_TICKERS)} tickers | ATR thresholds | "
               f"{'XGB+RF+LGB' if _lgb_available else 'XGB+RF'} | Isotonic calibration")
-        all_features, all_labels = _download_and_extract_parallel()
+        tr_features, tr_labels, te_features, te_labels = _download_and_extract_parallel()
 
-        if len(all_features) < 50:
-            print("[MLModel] Insufficient data — need ≥50 samples")
+        if len(tr_features) < 50 or len(te_features) < 20:
+            print("[MLModel] Insufficient data — need ≥50 train & ≥20 test samples")
             return False
 
-        X = np.array(all_features, dtype=np.float32)
-        print(f"[MLModel] ✅ {len(X)} samples × {X.shape[1]} features")
+        X_tr = np.array(tr_features, dtype=np.float32)
+        X_te = np.array(te_features, dtype=np.float32)
+        print(f"[MLModel] ✅ Train: {len(X_tr)} × {X_tr.shape[1]} | Test: {len(X_te)} × {X_te.shape[1]}")
 
-        # Chronological split — NEVER random for time-series
-        split_idx = int(len(X) * 0.80)
-        X_tr, X_te = X[:split_idx], X[split_idx:]
+        label_map = {"UP": 2, "STABLE": 1, "DOWN": 0}
+        label_rev = {2: "UP", 1: "STABLE", 0: "DOWN"}
 
         for tf in ["1h", "4h", "24h"]:
-            y_raw = all_labels[tf]
-            if len(y_raw) != len(X):
+            y_tr_raw = tr_labels.get(tf, [])
+            y_te_raw = te_labels.get(tf, [])
+            if len(y_tr_raw) != len(X_tr) or len(y_te_raw) != len(X_te):
                 continue
-            label_map = {"UP": 2, "STABLE": 1, "DOWN": 0}
-            y = np.array([label_map.get(l, 1) for l in y_raw], dtype=np.int32)
+            y_tr = np.array([label_map.get(l, 1) for l in y_tr_raw], dtype=np.int32)
+            y_te = np.array([label_map.get(l, 1) for l in y_te_raw], dtype=np.int32)
 
-            unique, counts = np.unique(y, return_counts=True)
-            label_rev = {2: "UP", 1: "STABLE", 0: "DOWN"}
+            unique, counts = np.unique(y_te, return_counts=True)
             dist = {label_rev[u]: int(c) for u, c in zip(unique, counts)}
-            print(f"[MLModel]   {tf} class dist: {dist}")
+            print(f"[MLModel]   {tf} test class dist: {dist}")
 
-            y_tr, y_te = y[:split_idx], y[split_idx:]
             sw = compute_sample_weight(class_weight="balanced", y=y_tr)
 
             # ── XGBoost (50% weight) ───────────────────────────────────────────
@@ -333,8 +370,9 @@ def train_models() -> bool:
             for cls_idx in range(3):  # 0=DOWN, 1=STABLE, 2=UP
                 y_binary = (y_te == cls_idx).astype(int)
                 raw_cls  = raw_ensemble[:, cls_idx]
+                pos_cnt  = int(y_binary.sum())
 
-                if y_binary.sum() < 5:
+                if pos_cnt < 5 or (len(y_binary) - pos_cnt) < 5:
                     calibrated_probs[:, cls_idx] = raw_cls
                     continue
 
@@ -369,9 +407,15 @@ def train_models() -> bool:
             if lgb_model is not None:
                 joblib.dump(lgb_model, _LGB_MODEL_FILES[tf])
                 _lgb_models[tf] = lgb_model
-            if calibrators_for_tf:
+            if _is_valid_calibrator(calibrators_for_tf):
                 joblib.dump(calibrators_for_tf, _CALIBRATOR_FILES[tf])
                 _calibrators[tf] = calibrators_for_tf
+            else:
+                _calibrators.pop(tf, None)
+                try:
+                    os.remove(_CALIBRATOR_FILES[tf])
+                except FileNotFoundError:
+                    pass
 
             _models[tf]    = xgb
             _rf_models[tf] = rf
@@ -414,7 +458,8 @@ def _download_ticker(ticker: str, period: str = "1y") -> tuple:
         if age_h < 12:
             try:
                 df = pd.read_csv(cache_path, index_col=0)
-                df.index = pd.to_datetime(df.index, utc=True)
+                if "Datetime" not in df.columns and "Date" not in df.columns:
+                    df.index = pd.to_datetime(df.index, utc=True)
                 print(f"[MLModel]   {ticker}/{period}: from cache ({len(df)} rows)")
                 return ticker, period, df
             except Exception:
@@ -436,63 +481,64 @@ def _download_ticker(ticker: str, period: str = "1y") -> tuple:
 
 def _download_and_extract_parallel() -> tuple:
     """
-    Parallel download of all 38 tickers.
-    24h model uses 2y data; 1h/4h use 1y.
+    Parallel download of all 38 tickers (2y hourly OHLCV with 1y fallback).
+    Splits each ticker chronologically 80/20 with a 24-bar embargo so 1h, 4h,
+    and 24h all train and calibrate on genuine out-of-sample price action.
     """
     from concurrent.futures import ThreadPoolExecutor, as_completed
+    import yfinance as yf
 
-    all_features_1y: List = []
-    all_labels_1y = {"1h": [], "4h": [], "24h": []}
-    all_features_2y: List = []
-    all_labels_2y = {"24h": []}
+    results_by_ticker: Dict[str, pd.DataFrame] = {}
+    info_by_ticker: Dict[str, Dict] = {}
 
-    tasks = [(t, "1y") for t in _TRAIN_TICKERS] + [(t, "2y") for t in _TRAIN_TICKERS]
-    results_1y: Dict[str, pd.DataFrame] = {}
-    results_2y: Dict[str, pd.DataFrame] = {}
+    def _fetch_ticker_bundle(ticker: str):
+        _, _, df = _download_ticker(ticker, "2y")
+        if df is None or len(df) < 120:
+            _, _, df_1y = _download_ticker(ticker, "1y")
+            df = df_1y if df_1y is not None else df
+        info = {}
+        try:
+            info = yf.Ticker(ticker).info or {}
+        except Exception:
+            pass
+        return ticker, df, info
 
     with ThreadPoolExecutor(max_workers=12) as pool:
-        futures = {pool.submit(_download_ticker, t, p): (t, p) for t, p in tasks}
+        futures = [pool.submit(_fetch_ticker_bundle, t) for t in _TRAIN_TICKERS]
         for fut in as_completed(futures):
-            ticker, period, df = fut.result()
+            ticker, df, info = fut.result()
             if df is not None:
-                if period == "1y":
-                    results_1y[ticker] = df
-                else:
-                    results_2y[ticker] = df
+                results_by_ticker[ticker] = df
+                info_by_ticker[ticker] = info
 
-    print(f"[MLModel] 1y: {len(results_1y)}/{len(_TRAIN_TICKERS)} | "
-          f"2y: {len(results_2y)}/{len(_TRAIN_TICKERS)}")
+    print(f"[MLModel] Loaded OHLCV for {len(results_by_ticker)}/{len(_TRAIN_TICKERS)} tickers")
 
-    def _extract_for(results: Dict, timeframes: List[str]) -> Tuple[List, Dict]:
-        feats, labels = [], {tf: [] for tf in timeframes}
-        for ticker, hist in results.items():
-            try:
-                import yfinance as yf
-                info = {}
-                try:
-                    info = yf.Ticker(ticker).info
-                except Exception:
-                    pass
-                f, l = _extract_training_rows_vectorized(hist, info, timeframes)
-                if f:
-                    feats.extend(f)
-                    for tf in timeframes:
-                        labels[tf].extend(l[tf])
-                    print(f"[MLModel]   {ticker}: {len(f)} rows ({','.join(timeframes)})")
-            except Exception as e:
-                print(f"[MLModel]   {ticker} extraction failed: {e}")
-        return feats, labels
+    timeframes = ["1h", "4h", "24h"]
+    tr_features: List = []
+    te_features: List = []
+    tr_labels = {tf: [] for tf in timeframes}
+    te_labels = {tf: [] for tf in timeframes}
 
-    feats_1y, labs_1y = _extract_for(results_1y, ["1h", "4h", "24h"])
-    feats_2y, labs_2y = _extract_for(results_2y, ["24h"])
+    for ticker in _TRAIN_TICKERS:
+        hist = results_by_ticker.get(ticker)
+        if hist is None:
+            continue
+        try:
+            f, l = _extract_training_rows_vectorized(hist, info_by_ticker.get(ticker, {}), timeframes)
+            if len(f) < 120:
+                continue
+            split_i = int(len(f) * 0.80)
+            tr_end = max(1, split_i - 24)
+            tr_features.extend(f[:tr_end])
+            te_features.extend(f[split_i:])
+            for tf in timeframes:
+                tr_labels[tf].extend(l[tf][:tr_end])
+                te_labels[tf].extend(l[tf][split_i:])
+            print(f"[MLModel]   {ticker}: {tr_end} train / {len(f) - split_i} test rows")
+        except Exception as e:
+            print(f"[MLModel]   {ticker} extraction failed: {e}")
 
-    combined_features = feats_1y + feats_2y
-    combined_labels = {
-        "1h":  labs_1y["1h"]  + ["STABLE"] * len(feats_2y),
-        "4h":  labs_1y["4h"]  + ["STABLE"] * len(feats_2y),
-        "24h": labs_1y["24h"] + labs_2y["24h"],
-    }
-    return combined_features, combined_labels
+    return tr_features, tr_labels, te_features, te_labels
 
 
 def _extract_training_rows_vectorized(
@@ -773,39 +819,45 @@ def predict_with_model(feature_vector: List[float]) -> Dict[str, Dict]:
 
         for tf, xgb_model in _models.items():
             xgb_probs = _align_probs(xgb_model, xgb_model.predict_proba(X_np))  # (1,3)
+            has_rf = tf in _rf_models
+            has_lgb = tf in _lgb_models
 
-            if tf in _rf_models:
-                rf_probs = _align_probs(_rf_models[tf], _rf_models[tf].predict_proba(X_np))
-            else:
-                rf_probs = xgb_probs
-
-            if tf in _lgb_models:
+            if has_rf and has_lgb:
                 try:
+                    rf_probs   = _align_probs(_rf_models[tf], _rf_models[tf].predict_proba(X_np))
                     lgb_probs  = _align_probs(_lgb_models[tf], _lgb_models[tf].predict_proba(X_df))
                     raw_probs  = (0.50 * xgb_probs + 0.25 * rf_probs + 0.25 * lgb_probs)[0]
                     model_tag  = "xgb_rf_lgb_v7"
                 except Exception:
-                    raw_probs  = (0.60 * xgb_probs + 0.40 * rf_probs)[0]
-                    model_tag  = "xgb_rf_v7"
+                    raw_probs  = (0.60 * xgb_probs + 0.40 * rf_probs)[0] if has_rf else xgb_probs[0]
+                    model_tag  = "xgb_rf_v7" if has_rf else "xgboost"
+            elif has_rf:
+                rf_probs  = _align_probs(_rf_models[tf], _rf_models[tf].predict_proba(X_np))
+                raw_probs = (0.60 * xgb_probs + 0.40 * rf_probs)[0]
+                model_tag = "xgb_rf_v7"
+            elif has_lgb:
+                try:
+                    lgb_probs = _align_probs(_lgb_models[tf], _lgb_models[tf].predict_proba(X_df))
+                    raw_probs = (0.70 * xgb_probs + 0.30 * lgb_probs)[0]
+                    model_tag = "xgb_lgb_v7"
+                except Exception:
+                    raw_probs = xgb_probs[0]
+                    model_tag = "xgboost"
             else:
-                raw_probs  = (0.60 * xgb_probs + 0.40 * rf_probs)[0]
-                model_tag  = "xgb_rf_v7"
+                raw_probs = xgb_probs[0]
+                model_tag = "xgboost"
 
-            # ── Apply Isotonic Calibration if available ───────────────────────
-            if tf in _calibrators:
+            # ── Apply Isotonic Calibration if valid & complete ────────────────
+            if tf in _calibrators and _is_valid_calibrator(_calibrators[tf]):
                 cal = _calibrators[tf]
                 calibrated = np.zeros(3, dtype=np.float64)
                 for cls_idx in range(3):
-                    if cls_idx in cal:
-                        try:
-                            calibrated[cls_idx] = float(
-                                cal[cls_idx].predict([raw_probs[cls_idx]])[0]
-                            )
-                        except Exception:
-                            calibrated[cls_idx] = raw_probs[cls_idx]
-                    else:
+                    try:
+                        calibrated[cls_idx] = float(
+                            cal[cls_idx].predict([raw_probs[cls_idx]])[0]
+                        )
+                    except Exception:
                         calibrated[cls_idx] = raw_probs[cls_idx]
-                # Re-normalize
                 total = calibrated.sum()
                 probs = calibrated / total if total > 0 else raw_probs
                 is_calibrated = True
@@ -1034,7 +1086,7 @@ def force_retrain() -> bool:
         try: os.remove(rf_path)
         except FileNotFoundError: pass
     global _models, _rf_models, _lgb_models, _calibrators, _models_trained
-    _models = {}; _rf_models = {}; _lgb_models = {}; _calibrators = {}
+    _models.clear(); _rf_models.clear(); _lgb_models.clear(); _calibrators.clear()
     _models_trained = False
     print("[MLModel] Cached v6 models deleted — retrain queued")
     return train_models()

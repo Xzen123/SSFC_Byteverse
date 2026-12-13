@@ -1,0 +1,25 @@
+# Lightweight dependencies for 512 MB RAM cloud hosts (Render Free Tier / Railway / Koyeb).
+# Skips torch / transformers / shap so RSS stays < 400 MB.
+# Uses XGBoost + LightGBM + Isotonic calibration, XGBoost native pred_contribs TreeSHAP,
+# and Enhanced VADER + TextBlob + Financial Lexicon (or optional HuggingFace Router API via HF_TOKEN).
+fastapi>=0.104.1
+uvicorn[standard]>=0.24.0
+yfinance>=0.2.28
+pandas>=2.2.0
+numpy>=2.0.0
+vaderSentiment==3.3.2
+textblob==0.17.1
+requests>=2.31.0
+python-dotenv>=1.0.0
+praw>=7.7.1
+pydantic>=2.5.2
+httpx>=0.25.2
+ta>=0.11.0
+python-dateutil>=2.8.2
+xgboost>=2.0.0
+lightgbm>=4.0.0
+scikit-learn>=1.3.0
+joblib>=1.3.0
+schedule>=1.2.0
+statsmodels>=0.14.0
+scipy>=1.11.0

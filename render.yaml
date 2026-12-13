@@ -1,0 +1,58 @@
+services:
+  # 1. Python FastAPI ML Service (512 MB RAM safe via requirements-lite.txt + LOW_MEMORY_MODE)
+  - type: web
+    name: ssfc-ml-service
+    runtime: python
+    plan: free
+    region: oregon
+    rootDir: ml-service
+    buildCommand: pip install -r requirements-lite.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: LOW_MEMORY_MODE
+        value: "true"
+      - key: SSFC_FINBERT_MODE
+        value: auto
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
+      - key: NUMEXPR_NUM_THREADS
+        value: "1"
+      - key: LOKY_MAX_CPU_COUNT
+        value: "1"
+      - key: ALLOWED_ORIGINS
+        value: "*"
+      # Optional: paste a HuggingFace access token for zero-RAM remote FinBERT inference
+      - key: HF_TOKEN
+        sync: false
+
+  # 2. Node.js Express Backend API Proxy
+  - type: web
+    name: ssfc-backend
+    runtime: node
+    plan: free
+    region: oregon
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ALLOW_VERCEL_PREVIEWS
+        value: "true"
+      # Set to your public ML service URL (e.g. https://ssfc-ml-service.onrender.com or HF Space URL)
+      - key: ML_SERVICE_URL
+        sync: false
+      # Set to your Vercel URL (e.g. https://your-app.vercel.app)
+      - key: FRONTEND_URL
+        sync: false
+      # Optional: MongoDB Atlas connection string (runs in no-DB mode if omitted)
+      - key: MONGO_URI
+        sync: false

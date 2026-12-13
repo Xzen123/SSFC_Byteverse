@@ -1,317 +1,310 @@
-import React, { useState, useEffect, useCallback } from "react";
-import {
-  TrendingUp, TrendingDown, RefreshCw, Minus,
-  Activity, Globe2, AlertCircle, Loader2,
-} from "lucide-react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { TrendingUp, TrendingDown, Minus, RefreshCw } from "lucide-react";
 import { fetchQuotes, fetchMarketIndices } from "../services/api";
+import { getCurrency, getSymbol } from "../utils/currency";
+import { Card, CardHeader } from "../components/ui/Card";
+import { Button } from "../components/ui/Button";
+import { Badge } from "../components/ui/Badge";
+import { ErrorBanner } from "../components/ui/StatusState";
 
 const WATCHLIST = [
-  { ticker: "AAPL",  name: "Apple Inc.",         sector: "Technology" },
-  { ticker: "MSFT",  name: "Microsoft Corp.",     sector: "Technology" },
-  { ticker: "NVDA",  name: "Nvidia Corp.",        sector: "Technology" },
-  { ticker: "GOOGL", name: "Alphabet Inc.",       sector: "Technology" },
-  { ticker: "TSLA",  name: "Tesla Inc.",          sector: "Consumer"   },
-  { ticker: "AMZN",  name: "Amazon.com Inc.",     sector: "Consumer"   },
-  { ticker: "META",  name: "Meta Platforms",      sector: "Technology" },
-  { ticker: "JPM",   name: "JPMorgan Chase",      sector: "Financials" },
-  { ticker: "GS",    name: "Goldman Sachs",       sector: "Financials" },
-  { ticker: "BA",    name: "Boeing Co.",          sector: "Defense"    },
-  { ticker: "LMT",   name: "Lockheed Martin",     sector: "Defense"    },
-  { ticker: "XOM",   name: "ExxonMobil Corp.",    sector: "Energy"     },
+  { ticker: "AAPL",  name: "Apple Inc.",      sector: "Technology" },
+  { ticker: "MSFT",  name: "Microsoft Corp.", sector: "Technology" },
+  { ticker: "NVDA",  name: "NVIDIA Corp.",    sector: "Technology" },
+  { ticker: "GOOGL", name: "Alphabet Inc.",   sector: "Technology" },
+  { ticker: "TSLA",  name: "Tesla Inc.",      sector: "Consumer" },
+  { ticker: "AMZN",  name: "Amazon.com Inc.", sector: "Consumer" },
+  { ticker: "META",  name: "Meta Platforms",  sector: "Technology" },
+  { ticker: "JPM",   name: "JPMorgan Chase",  sector: "Financials" },
+  { ticker: "GS",    name: "Goldman Sachs",   sector: "Financials" },
+  { ticker: "BA",    name: "Boeing Co.",      sector: "Defense" },
+  { ticker: "LMT",   name: "Lockheed Martin", sector: "Defense" },
+  { ticker: "XOM",   name: "ExxonMobil Corp.",sector: "Energy" },
 ];
 
-const SECTOR_COLORS = {
-  Technology: "text-blue-400 bg-blue-400/10 border-blue-400/20",
-  Consumer:   "text-amber-400 bg-amber-400/10 border-amber-400/20",
-  Financials: "text-emerald-400 bg-emerald-400/10 border-emerald-400/20",
-  Defense:    "text-red-400 bg-red-400/10 border-red-400/20",
-  Energy:     "text-orange-400 bg-orange-400/10 border-orange-400/20",
-};
-
-/** Draw a mini slope line from the price_history array */
 function MiniSparkline({ history = [], change = 0 }) {
   const up = change >= 0;
-  let points;
+  let points = null;
 
-  if (history && history.length >= 2) {
-    const closes = history.slice(-14).map((b) => b.close || b.price || 0).filter(Boolean);
+  if (history.length >= 2) {
+    const closes = history
+      .slice(-14)
+      .map((b) => b.close ?? b.price ?? 0)
+      .filter(Boolean);
     if (closes.length >= 2) {
       const min = Math.min(...closes);
       const max = Math.max(...closes);
       const range = max - min || 1;
       points = closes.map((c, i) => ({
-        x: (i / (closes.length - 1)) * 80,
-        y: 28 - ((c - min) / range) * 24,
+        x: (i / (closes.length - 1)) * 76,
+        y: 24 - ((c - min) / range) * 20,
       }));
     }
   }
 
   if (!points) {
-    // Deterministic fallback: simple slope line with no randomness to prevent flicker
-    points = Array.from({ length: 10 }, (_, i) => ({
-      x: (i / 9) * 80,
-      y: up ? 28 - (i / 9) * 18 : 10 + (i / 9) * 18,
-    }));
+    return <span className="text-xs text-neutral-500 font-mono">—</span>;
   }
 
-  const d = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const d = points
+    .map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+    .join(" ");
+
   return (
-    <svg width="80" height="32" className="overflow-visible">
-      <path d={d} fill="none" stroke={up ? "#34d399" : "#f87171"} strokeWidth="1.5" strokeLinecap="round" />
+    <svg width="76" height="28" aria-hidden="true" className="overflow-visible">
+      <path
+        d={d}
+        fill="none"
+        stroke={up ? "#34d399" : "#f87171"}
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
 
-function TickerRow({ item, quote, idx }) {
-  const change    = quote?.change     ?? null;
-  const changePct = quote?.change_pct ?? null;
-  const price     = quote?.current_price ?? null;
-  const history   = quote?.price_history ?? [];
-  const loading   = !quote && price === null;
-
-  const up = change !== null ? change >= 0 : null;
-  const sectorCls = SECTOR_COLORS[item.sector] || SECTOR_COLORS.Technology;
-
-  return (
-    <tr className="group animate-fade-in" style={{ animationDelay: `${idx * 0.04}s` }}>
-      <td className="px-4 py-3">
-        <div className="flex items-center gap-3">
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold text-white"
-            style={{ background: "linear-gradient(135deg, #1e3a8a, #4c1d95)" }}
-          >
-            {item.ticker.slice(0, 2)}
-          </div>
-          <div>
-            <p className="text-sm font-bold text-white font-mono">{item.ticker}</p>
-            <p className="text-xs text-gray-500">{item.name}</p>
-          </div>
-        </div>
-      </td>
-      <td className="px-4 py-3">
-        <span className={`badge text-[10px] border ${sectorCls}`}>{item.sector}</span>
-      </td>
-      <td className="px-4 py-3 text-right">
-        {loading ? (
-          <Loader2 className="w-3 h-3 animate-spin text-gray-600 ml-auto" />
-        ) : price !== null ? (
-          <p className="text-sm font-bold font-mono text-white">
-            ${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </p>
-        ) : (
-          <span className="text-xs text-gray-600">—</span>
-        )}
-      </td>
-      <td className="px-4 py-3 text-right">
-        {loading ? (
-          <Loader2 className="w-3 h-3 animate-spin text-gray-600 ml-auto" />
-        ) : change !== null ? (
-          <div className={`font-mono text-xs font-semibold ${up ? "text-emerald-400" : "text-red-400"}`}>
-            <p>{up ? "+" : ""}{change.toFixed(2)}</p>
-            <p className="text-[10px]">({up ? "+" : ""}{changePct?.toFixed(2)}%)</p>
-          </div>
-        ) : (
-          <span className="text-xs text-gray-600">—</span>
-        )}
-      </td>
-      <td className="px-4 py-3">
-        <MiniSparkline history={history} change={change ?? 0} />
-      </td>
-      <td className="px-4 py-3 text-right">
-        {up === null ? (
-          <Loader2 className="w-3 h-3 animate-spin text-gray-600 ml-auto" />
-        ) : (
-          <div className="flex items-center justify-end gap-1">
-            {up ? (
-              <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
-            ) : (
-              <TrendingDown className="w-3.5 h-3.5 text-red-400" />
-            )}
-            <span className={`text-xs font-semibold ${up ? "text-emerald-400" : "text-red-400"}`}>
-              {up ? "BULL" : "BEAR"}
-            </span>
-          </div>
-        )}
-      </td>
-    </tr>
-  );
-}
-
-function IndexCard({ idx }) {
-  const up = idx.change_pct !== null ? idx.change_pct >= 0 : null;
-  const isMoney = ["S&P 500", "NASDAQ", "DOW"].includes(idx.label);
-  const isPct   = idx.label === "VIX" || idx.label === "10Y Bond";
-
-  const formatValue = (v) => {
-    if (v === null || v === undefined) return "—";
-    if (isMoney)  return v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    if (isPct)    return `${v.toFixed(3)}%`;
-    return v.toFixed(2);
-  };
-
-  return (
-    <div className="text-center">
-      <p className="label">{idx.label}</p>
-      {idx.loading ? (
-        <Loader2 className="w-4 h-4 animate-spin text-gray-600 mx-auto mt-1" />
-      ) : (
-        <>
-          <p className="text-base font-bold font-mono text-white mt-1">{formatValue(idx.value)}</p>
-          {up !== null && (
-            <p className={`text-xs font-semibold ${up ? "text-emerald-400" : "text-red-400"}`}>
-              {up ? "▲" : "▼"} {Math.abs(idx.change_pct ?? 0).toFixed(2)}%
-            </p>
-          )}
-          {up === null && <p className="text-xs text-gray-600">—</p>}
-        </>
-      )}
-    </div>
-  );
+function formatIndexValue(idx) {
+  const v = idx.value;
+  if (v === null || v === undefined) return "—";
+  if (["S&P 500", "NASDAQ", "DOW"].includes(idx.label)) {
+    return v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  if (idx.label === "VIX" || idx.label === "10Y Bond") {
+    return `${v.toFixed(2)}%`;
+  }
+  return v.toFixed(2);
 }
 
 export default function MarketsPage() {
-  const [quotes,    setQuotes]    = useState({});
-  const [indices,   setIndices]   = useState(
-    [
-      { label: "S&P 500",  loading: true },
-      { label: "NASDAQ",   loading: true },
-      { label: "DOW",      loading: true },
-      { label: "VIX",      loading: true },
-      { label: "10Y Bond", loading: true },
-      { label: "DXY",      loading: true },
-    ]
-  );
+  const [quotes, setQuotes] = useState({});
+  const [indices, setIndices] = useState([
+    { label: "S&P 500", loading: true },
+    { label: "NASDAQ", loading: true },
+    { label: "DOW", loading: true },
+    { label: "VIX", loading: true },
+    { label: "10Y Bond", loading: true },
+    { label: "DXY", loading: true },
+  ]);
   const [loadingWatchlist, setLoadingWatchlist] = useState(true);
+  const [error, setError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
-  const [refreshing,  setRefreshing]  = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const requestSeqRef = useRef(0);
 
   const loadData = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     setRefreshing(true);
+    setError(null);
 
-    // ── Watchlist quotes ────────────────────────────────────────────────────
     try {
-      const results = await fetchQuotes(WATCHLIST.map((w) => w.ticker));
+      const [quoteResults, idxData] = await Promise.all([
+        fetchQuotes(WATCHLIST.map((w) => w.ticker)),
+        fetchMarketIndices(),
+      ]);
+
+      if (seq !== requestSeqRef.current) return;
+
       const map = {};
-      results.forEach(({ ticker, data }) => {
-        map[ticker] = data;
+      quoteResults.forEach(({ ticker, data }) => {
+        if (data) map[ticker] = data;
       });
-      setQuotes(map);
-    } catch (e) {
-      /* keep existing */
+      setQuotes((prev) => ({ ...prev, ...map }));
+      if (Array.isArray(idxData) && idxData.length > 0) {
+        setIndices((prev) =>
+          idxData.map((item, i) =>
+            item.value === null && prev[i] && prev[i].value != null ? prev[i] : item
+          )
+        );
+      }
+      setLastUpdated(new Date());
+    } catch (err) {
+      if (seq !== requestSeqRef.current) return;
+      setError(err.message || "Failed to load market quotes");
     } finally {
-      setLoadingWatchlist(false);
+      if (seq === requestSeqRef.current) {
+        setLoadingWatchlist(false);
+        setRefreshing(false);
+      }
     }
-
-    // ── Market indices ─────────────────────────────────────────────────────
-    try {
-      const idxData = await fetchMarketIndices();
-      setIndices(idxData);
-    } catch (e) {
-      /* keep loading state — will show —  */
-    }
-
-    setLastUpdated(new Date());
-    setRefreshing(false);
   }, []);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
-  // Derived stats from real quotes
-  const quoteList  = Object.values(quotes);
-  const bullCount  = quoteList.filter((q) => q?.change >= 0).length;
-  const bearCount  = quoteList.filter((q) => q?.change < 0).length;
+  const quoteList = Object.values(quotes);
+  const bullCount = quoteList.filter((q) => (q?.change ?? 0) > 0).length;
+  const bearCount = quoteList.filter((q) => (q?.change ?? 0) < 0).length;
 
   return (
-    <div className="section-gap animate-fade-in">
-      {/* Header */}
-      <div className="page-header flex items-center justify-between">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1>Live Markets</h1>
-          <p>
-            Real-time data via yfinance · {lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString()}` : "Loading…"}
+          <h1 className="text-2xl font-semibold text-neutral-100 tracking-tight">Live Markets</h1>
+          <p className="text-sm text-neutral-400 mt-1">
+            Watchlist and benchmark indices via yfinance
+            {lastUpdated ? ` · Updated ${lastUpdated.toLocaleTimeString()}` : ""}
           </p>
         </div>
-        <button onClick={loadData} className="btn-ghost" disabled={refreshing}>
-          <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
-          {refreshing ? "Refreshing…" : "Refresh"}
-        </button>
+        <Button variant="secondary" size="sm" onClick={loadData} disabled={refreshing}>
+          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+          {refreshing ? "Refreshing..." : "Refresh"}
+        </Button>
       </div>
 
-      {/* Indices ticker bar */}
-      <div className="card p-6">
+      <ErrorBanner message={error} onRetry={loadData} />
+
+      {/* Benchmark indices */}
+      <Card className="p-6">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-6">
-          {indices.map((idx) => (
-            <IndexCard key={idx.label} idx={idx} />
-          ))}
+          {indices.map((idx) => {
+            const pct = idx.change_pct;
+            const up = pct !== null && pct !== undefined ? pct >= 0 : null;
+            return (
+              <div key={idx.label} className="space-y-1">
+                <p className="text-xs font-medium text-neutral-400">{idx.label}</p>
+                {idx.loading ? (
+                  <div className="h-6 w-20 bg-neutral-800 rounded animate-pulse" />
+                ) : (
+                  <>
+                    <p className="text-base font-semibold font-mono text-neutral-100 tabular-nums">
+                      {formatIndexValue(idx)}
+                    </p>
+                    {up !== null ? (
+                      <p className={`text-xs font-mono ${up ? "text-emerald-400" : "text-red-400"}`}>
+                        {up ? "+" : ""}
+                        {pct.toFixed(2)}%
+                      </p>
+                    ) : (
+                      <p className="text-xs text-neutral-500">—</p>
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          })}
         </div>
-      </div>
+      </Card>
 
-      {/* Stats row — real-time from quotes */}
+      {/* Summary metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: "Tickers Tracked", value: WATCHLIST.length,                     delta: "Live yfinance",  color: "text-blue-400"    },
-          { label: "Bullish Signals",  value: loadingWatchlist ? "…" : bullCount,   delta: loadingWatchlist ? "Loading" : `${Math.round(bullCount / WATCHLIST.length * 100)}% rate`, color: "text-emerald-400" },
-          { label: "Bearish Signals",  value: loadingWatchlist ? "…" : bearCount,   delta: loadingWatchlist ? "Loading" : `${Math.round(bearCount / WATCHLIST.length * 100)}% rate`, color: "text-red-400"     },
-          { label: "Data Source",      value: "yfinance",                           delta: "Free · no API key", color: "text-amber-400" },
-        ].map((s, i) => (
-          <div key={s.label} className={`stat-tile animate-fade-in stagger-${i + 1}`}>
-            <p className="stat-label">{s.label}</p>
-            <p className={`stat-value ${s.color}`}>{s.value}</p>
-            <p className="stat-delta text-gray-500">{s.delta}</p>
-          </div>
-        ))}
+        <Card className="p-4">
+          <p className="text-xs text-neutral-400">Tracked Symbols</p>
+          <p className="text-xl font-semibold font-mono text-neutral-100 mt-1">{WATCHLIST.length}</p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-xs text-neutral-400">Advancing</p>
+          <p className="text-xl font-semibold font-mono text-emerald-400 mt-1">
+            {loadingWatchlist ? "—" : bullCount}
+          </p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-xs text-neutral-400">Declining</p>
+          <p className="text-xl font-semibold font-mono text-red-400 mt-1">
+            {loadingWatchlist ? "—" : bearCount}
+          </p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-xs text-neutral-400">Market Feed</p>
+          <p className="text-xl font-semibold font-mono text-neutral-200 mt-1">yfinance</p>
+        </Card>
       </div>
 
       {/* Watchlist table */}
-      <div className="card overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/5">
-          <div className="flex items-center gap-2">
-            <Globe2 className="w-4 h-4 text-blue-400" />
-            <h3 className="font-semibold text-white">Watchlist</h3>
-            <span className="badge badge-neutral text-[10px]">{WATCHLIST.length} tickers</span>
-            {loadingWatchlist && (
-              <Loader2 className="w-3 h-3 animate-spin text-blue-400" />
-            )}
-          </div>
-          <p className="text-[10px] text-gray-600">
-            {lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString()}` : "Fetching live data…"}
-          </p>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="data-table">
+      <Card className="overflow-hidden">
+        <CardHeader
+          title="Watchlist"
+          subtitle={`${WATCHLIST.length} symbols`}
+        />
+        <div
+          tabIndex={0}
+          role="region"
+          aria-labelledby="watchlist-caption"
+          className="overflow-x-auto"
+        >
+          <table className="w-full text-left border-collapse min-w-[640px]">
+            <caption id="watchlist-caption" className="sr-only">
+              Tracked equities watchlist with live prices and trend
+            </caption>
             <thead>
-              <tr>
-                <th className="px-4 py-2">Ticker</th>
-                <th className="px-4 py-2">Sector</th>
-                <th className="px-4 py-2 text-right">Price</th>
-                <th className="px-4 py-2 text-right">Change</th>
-                <th className="px-4 py-2">Sparkline</th>
-                <th className="px-4 py-2 text-right">Signal</th>
+              <tr className="border-b border-neutral-800 text-xs font-medium text-neutral-400">
+                <th scope="col" className="px-6 py-3">Symbol</th>
+                <th scope="col" className="px-4 py-3">Sector</th>
+                <th scope="col" className="px-4 py-3 text-right">Price</th>
+                <th scope="col" className="px-4 py-3 text-right">Change</th>
+                <th scope="col" className="px-4 py-3">Trend</th>
+                <th scope="col" className="px-6 py-3 text-right">Direction</th>
               </tr>
             </thead>
-            <tbody>
-              {WATCHLIST.map((item, i) => (
-                <TickerRow
-                  key={item.ticker}
-                  item={item}
-                  quote={quotes[item.ticker] || null}
-                  idx={i}
-                />
-              ))}
+            <tbody className="divide-y divide-neutral-800/80 text-sm">
+              {WATCHLIST.map((item) => {
+                const quote = quotes[item.ticker];
+                const price = quote?.current_price ?? null;
+                const change = quote?.change ?? null;
+                const changePct = quote?.change_pct ?? null;
+                const sym = getSymbol(getCurrency(quote || { ticker: item.ticker }));
+                const up = change !== null ? change > 0 : null;
+                const down = change !== null ? change < 0 : null;
+
+                return (
+                  <tr key={item.ticker} className="hover:bg-neutral-800/30 transition-colors">
+                    <td className="px-6 py-3.5">
+                      <p className="font-mono font-semibold text-neutral-100">{item.ticker}</p>
+                      <p className="text-xs text-neutral-400">{item.name}</p>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <Badge tone="neutral">{item.sector}</Badge>
+                    </td>
+                    <td className="px-4 py-3.5 text-right font-mono tabular-nums text-neutral-100">
+                      {loadingWatchlist ? (
+                        <span className="text-neutral-500">...</span>
+                      ) : price !== null ? (
+                        `${sym}${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 text-right font-mono tabular-nums">
+                      {change !== null ? (
+                        <span className={up ? "text-emerald-400" : down ? "text-red-400" : "text-neutral-300"}>
+                          {change >= 0 ? "+" : ""}
+                          {change.toFixed(2)} ({changePct >= 0 ? "+" : ""}
+                          {(changePct ?? 0).toFixed(2)}%)
+                        </span>
+                      ) : (
+                        <span className="text-neutral-500">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <MiniSparkline history={quote?.price_history || []} change={change ?? 0} />
+                    </td>
+                    <td className="px-6 py-3.5 text-right">
+                      {change === null ? (
+                        <span className="text-xs text-neutral-500">—</span>
+                      ) : up ? (
+                        <Badge tone="positive">
+                          <TrendingUp className="w-3 h-3" aria-hidden="true" />
+                          Up
+                        </Badge>
+                      ) : down ? (
+                        <Badge tone="negative">
+                          <TrendingDown className="w-3 h-3" aria-hidden="true" />
+                          Down
+                        </Badge>
+                      ) : (
+                        <Badge tone="neutral">
+                          <Minus className="w-3 h-3" aria-hidden="true" />
+                          Flat
+                        </Badge>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
-      </div>
-
-      {/* Data source note */}
-      <div className="info-banner">
-        <Activity className="w-4 h-4 text-blue-400 flex-shrink-0 mt-0.5" />
-        <p className="text-xs" style={{ color: "rgba(147,197,253,0.70)" }}>
-          All prices fetched live from Yahoo Finance (yfinance) via the ML service.
-          Data is delayed by ~15 minutes for US markets per Yahoo Finance policy.
-          Run a full prediction on the Dashboard for deeper analysis with sentiment signals.
-        </p>
-      </div>
+      </Card>
     </div>
   );
 }

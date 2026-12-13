@@ -1,16 +1,11 @@
 import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { Brain, User, Mail, Lock, Eye, EyeOff, UserPlus, CheckCircle2 } from "lucide-react";
+import { Eye, EyeOff, UserPlus } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-
-const PERKS = [
-  "Full 9-layer AI prediction pipeline",
-  "Granger Causality & SHAP analysis",
-  "Real-time HFT bot detection",
-  "Geo-political market heatmaps",
-  "What-If scenario simulator",
-  "Historical backtesting engine",
-];
+import { Card, CardBody } from "../components/ui/Card";
+import { Button } from "../components/ui/Button";
+import { Field, Input } from "../components/ui/Input";
+import { ErrorBanner } from "../components/ui/StatusState";
 
 export default function SignupPage() {
   const { signup } = useAuth();
@@ -20,9 +15,11 @@ export default function SignupPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleChange = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const handleChange = (e) => {
+    setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+  };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
     setError("");
     if (form.password !== form.confirm) {
@@ -40,217 +37,136 @@ export default function SignupPage() {
     }
   };
 
-  const pwStrength = () => {
-    const p = form.password;
-    if (!p) return 0;
-    let s = 0;
-    if (p.length >= 6)  s++;
-    if (p.length >= 10) s++;
-    if (/[A-Z]/.test(p)) s++;
-    if (/[0-9]/.test(p)) s++;
-    if (/[^A-Za-z0-9]/.test(p)) s++;
-    return Math.min(s, 4);
-  };
-  const strength = pwStrength();
-  const strengthLabel = ["", "Weak", "Fair", "Good", "Strong"][strength];
-  const strengthColor = ["", "#ef4444", "#f59e0b", "#3b82f6", "#10b981"][strength];
-
   return (
-    <div className="auth-page">
-      <div className="auth-orb auth-orb-1" />
-      <div className="auth-orb auth-orb-2" />
-      <div className="auth-orb auth-orb-3" />
-
-      <div className="auth-split">
-        {/* Left pane — perks */}
-        <div className="auth-brand-pane">
-          <div className="auth-brand-inner">
-            <div className="flex items-center gap-3 mb-10">
-              <div className="auth-logo-icon">
-                <Brain className="w-7 h-7 text-white" />
-              </div>
-              <div>
-                <p className="text-xl font-extrabold gradient-text tracking-tight">SSFC</p>
-                <p className="text-[11px] text-gray-500">Social Signal Financial Causality</p>
-              </div>
+    <div className="min-h-screen bg-neutral-950 flex items-center justify-center p-4">
+      <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+        <div className="hidden md:block space-y-6 pr-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white">
+              G
             </div>
-
-            <h1 className="text-3xl font-extrabold text-white leading-tight mb-3">
-              Join the future of<br />
-              <span className="gradient-text">Market Intelligence</span>
-            </h1>
-            <p className="text-sm text-gray-400 mb-10 leading-relaxed">
-              Get access to our full suite of AI-driven financial analysis tools, free for research and educational use.
-            </p>
-
-            <div className="space-y-3">
-              {PERKS.map((perk) => (
-                <div key={perk} className="flex items-center gap-3">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                  <span className="text-sm text-gray-300">{perk}</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-10 pt-8 border-t border-white/5">
-              <p className="text-[10px] text-gray-600">
-                Already have an account?{" "}
-                <Link to="/login" className="text-blue-400 hover:text-blue-300 transition-colors">
-                  Sign in here
-                </Link>
-              </p>
+            <div>
+              <p className="text-base font-semibold text-neutral-100">GVC Intelligence</p>
+              <p className="text-xs text-neutral-400">Social Signal Financial Causality</p>
             </div>
           </div>
+
+          <h1 className="text-3xl font-semibold text-neutral-100 tracking-tight leading-snug">
+            Create your research profile.
+          </h1>
+
+          <ul className="space-y-3 text-sm text-neutral-400">
+            <li>• Multi-horizon 1h, 4h, and 24h equity forecasts</li>
+            <li>• Live market watchlists and sector risk tables</li>
+            <li>• What-If geopolitical scenario simulator</li>
+          </ul>
         </div>
 
-        {/* Right pane — form */}
-        <div className="auth-form-pane">
-          <div className="auth-card">
-            <div className="flex items-center gap-2 mb-8 md:hidden">
-              <div className="auth-logo-icon-sm">
-                <Brain className="w-5 h-5 text-white" />
-              </div>
-              <span className="font-bold gradient-text">SSFC</span>
-            </div>
-
-            <div className="mb-8">
-              <h2 className="text-2xl font-bold text-white">Create account</h2>
-              <p className="text-sm text-gray-400 mt-1">Start your SSFC journey today</p>
+        <Card>
+          <CardBody className="space-y-6">
+            <div>
+              <h2 className="text-xl font-semibold text-neutral-100">Create account</h2>
+              <p className="text-sm text-neutral-400 mt-1">Start a local research session</p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Name */}
-              <div className="auth-field-group">
-                <label className="auth-label">Full name</label>
-                <div className="auth-input-wrap">
-                  <User className="auth-input-icon" />
-                  <input
-                    id="signup-name"
-                    type="text"
-                    name="name"
-                    placeholder="Arjun Sharma"
-                    required
-                    value={form.name}
-                    onChange={handleChange}
-                    className="auth-input"
-                  />
-                </div>
-              </div>
+              <Field id="signup-name" label="Full name" errorText="Please enter your name.">
+                <Input
+                  id="signup-name"
+                  type="text"
+                  name="name"
+                  autoComplete="name"
+                  placeholder="Alex Rivera"
+                  required
+                  value={form.name}
+                  onChange={handleChange}
+                />
+              </Field>
 
-              {/* Email */}
-              <div className="auth-field-group">
-                <label className="auth-label">Email address</label>
-                <div className="auth-input-wrap">
-                  <Mail className="auth-input-icon" />
-                  <input
-                    id="signup-email"
-                    type="email"
-                    name="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    required
-                    value={form.email}
-                    onChange={handleChange}
-                    className="auth-input"
-                  />
-                </div>
-              </div>
+              <Field
+                id="signup-email"
+                label="Email address"
+                hint="Format: you@example.com"
+                errorText="Please enter a valid email address."
+              >
+                <Input
+                  id="signup-email"
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  required
+                  value={form.email}
+                  onChange={handleChange}
+                  aria-describedby="signup-email-hint"
+                />
+              </Field>
 
-              {/* Password */}
-              <div className="auth-field-group">
-                <label className="auth-label">Password</label>
-                <div className="auth-input-wrap">
-                  <Lock className="auth-input-icon" />
-                  <input
+              <Field
+                id="signup-password"
+                label="Password"
+                hint="At least 6 characters"
+                errorText="Password must be at least 6 characters."
+              >
+                <div className="relative">
+                  <Input
                     id="signup-password"
                     type={showPass ? "text" : "password"}
                     name="password"
-                    placeholder="Min. 6 characters"
+                    autoComplete="new-password"
+                    placeholder="Minimum 6 characters"
                     required
+                    minLength={6}
+                    hasTrailing
                     value={form.password}
                     onChange={handleChange}
-                    className="auth-input pr-11"
+                    aria-describedby="signup-password-hint"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPass((v) => !v)}
-                    className="auth-eye-btn"
-                    tabIndex={-1}
+                    aria-label={showPass ? "Hide password" : "Show password"}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-neutral-400 hover:text-neutral-200"
                   >
                     {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                {/* Strength bar */}
-                {form.password && (
-                  <div className="mt-2">
-                    <div className="flex gap-1 mb-1">
-                      {[1,2,3,4].map((n) => (
-                        <div
-                          key={n}
-                          className="h-1 flex-1 rounded-full transition-all duration-300"
-                          style={{ background: strength >= n ? strengthColor : "rgba(255,255,255,0.07)" }}
-                        />
-                      ))}
-                    </div>
-                    <p className="text-[10px] font-semibold" style={{ color: strengthColor }}>
-                      {strengthLabel}
-                    </p>
-                  </div>
-                )}
-              </div>
+              </Field>
 
-              {/* Confirm */}
-              <div className="auth-field-group">
-                <label className="auth-label">Confirm password</label>
-                <div className="auth-input-wrap">
-                  <Lock className="auth-input-icon" />
-                  <input
-                    id="signup-confirm"
-                    type={showPass ? "text" : "password"}
-                    name="confirm"
-                    placeholder="••••••••"
-                    required
-                    value={form.confirm}
-                    onChange={handleChange}
-                    className={`auth-input ${form.confirm && form.confirm !== form.password ? "border-red-500/50" : ""}`}
-                  />
-                </div>
-              </div>
-
-              {/* Error */}
-              {error && (
-                <div className="auth-error">
-                  <span>{error}</span>
-                </div>
-              )}
-
-              <button
-                id="signup-submit"
-                type="submit"
-                disabled={loading}
-                className="btn-primary w-full justify-center py-3 text-sm mt-2"
+              <Field
+                id="signup-confirm"
+                label="Confirm password"
+                errorText="Please re-enter your password."
               >
-                {loading ? (
-                  <span className="spinner-sm" />
-                ) : (
-                  <>
-                    <UserPlus className="w-4 h-4" />
-                    Create Account
-                  </>
-                )}
-              </button>
+                <Input
+                  id="signup-confirm"
+                  type={showPass ? "text" : "password"}
+                  name="confirm"
+                  autoComplete="new-password"
+                  placeholder="Re-enter password"
+                  required
+                  minLength={6}
+                  value={form.confirm}
+                  onChange={handleChange}
+                />
+              </Field>
+
+              <ErrorBanner title="Registration error" message={error} />
+
+              <Button id="signup-submit" type="submit" disabled={loading} className="w-full">
+                <UserPlus className="w-4 h-4" aria-hidden="true" />
+                {loading ? "Creating account..." : "Create account"}
+              </Button>
             </form>
 
-            <div className="mt-6 text-center">
-              <p className="text-sm text-gray-500">
-                Already have an account?{" "}
-                <Link to="/login" className="text-blue-400 hover:text-blue-300 font-semibold transition-colors">
-                  Sign in
-                </Link>
-              </p>
-            </div>
-          </div>
-        </div>
+            <p className="text-sm text-neutral-400 text-center pt-2 border-t border-neutral-800">
+              Already have an account?{" "}
+              <Link to="/login" className="text-blue-400 hover:text-blue-300 font-medium">
+                Sign in
+              </Link>
+            </p>
+          </CardBody>
+        </Card>
       </div>
     </div>
   );

@@ -1,7 +1,11 @@
 import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { Brain, Mail, Lock, Eye, EyeOff, TrendingUp, Shield, Zap, LogIn } from "lucide-react";
+import { Eye, EyeOff, LogIn } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { Card, CardBody } from "../components/ui/Card";
+import { Button } from "../components/ui/Button";
+import { Field, Input } from "../components/ui/Input";
+import { ErrorBanner } from "../components/ui/StatusState";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -11,10 +15,11 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleChange = (e) =>
+  const handleChange = (e) => {
     setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+  };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
     setError("");
     setLoading(true);
@@ -28,172 +33,109 @@ export default function LoginPage() {
     }
   };
 
-  const FEATURES = [
-    { icon: Brain,    label: "AI-Powered Predictions",   desc: "XGBoost + 18-feature ML engine" },
-    { icon: TrendingUp, label: "Granger Causality",     desc: "Mathematically proven signal links" },
-    { icon: Shield,   label: "HFT Bot Detection",       desc: "Algorithm front-running alerts" },
-    { icon: Zap,      label: "Real-time Intelligence",  desc: "GDELT + News + Social signals" },
-  ];
-
   return (
-    <div className="auth-page">
-      {/* Animated background orbs */}
-      <div className="auth-orb auth-orb-1" />
-      <div className="auth-orb auth-orb-2" />
-      <div className="auth-orb auth-orb-3" />
-
-      <div className="auth-split">
-        {/* Left pane — brand / features */}
-        <div className="auth-brand-pane">
-          <div className="auth-brand-inner">
-            {/* Logo */}
-            <div className="flex items-center gap-3 mb-10">
-              <div className="auth-logo-icon">
-                <Brain className="w-7 h-7 text-white" />
-              </div>
-              <div>
-                <p className="text-xl font-extrabold gradient-text tracking-tight">SSFC</p>
-                <p className="text-[11px] text-gray-500">Social Signal Financial Causality</p>
-              </div>
+    <div className="min-h-screen bg-neutral-950 flex items-center justify-center p-4">
+      <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+        <div className="hidden md:block space-y-6 pr-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white">
+              G
             </div>
-
-            <h1 className="text-3xl font-extrabold text-white leading-tight mb-3">
-              Intelligence-grade<br />
-              <span className="gradient-text">Stock Prediction</span>
-            </h1>
-            <p className="text-sm text-gray-400 mb-10 leading-relaxed">
-              Nine-layer causal AI pipeline combining NLP, Granger Causality,
-              HFT detection and XGBoost ensemble models.
-            </p>
-
-            <div className="space-y-4">
-              {FEATURES.map(({ icon: Icon, label, desc }) => (
-                <div key={label} className="auth-feature-row">
-                  <div className="auth-feature-icon">
-                    <Icon className="w-4 h-4 text-blue-400" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-white">{label}</p>
-                    <p className="text-[11px] text-gray-500">{desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-10 pt-8 border-t border-white/5">
-              <p className="text-[10px] text-gray-600 leading-relaxed">
-                Data: yfinance · GDELT · Google News · StockTwits · Reddit<br />
-                Not financial advice. For research purposes only.
-              </p>
+            <div>
+              <p className="text-base font-semibold text-neutral-100">GVC Intelligence</p>
+              <p className="text-xs text-neutral-400">Social Signal Financial Causality</p>
             </div>
           </div>
+
+          <h1 className="text-3xl font-semibold text-neutral-100 tracking-tight leading-snug">
+            Causal market intelligence across news, sentiment, and price action.
+          </h1>
+
+          <ul className="space-y-3 text-sm text-neutral-400">
+            <li>• 36-feature v7 XGBoost, RandomForest, and LightGBM ensemble</li>
+            <li>• Toda-Yamamoto Granger causality and SHAP attributions</li>
+            <li>• HFT bot anomaly detection and sector impact simulation</li>
+          </ul>
         </div>
 
-        {/* Right pane — form */}
-        <div className="auth-form-pane">
-          <div className="auth-card">
-            {/* Mobile logo */}
-            <div className="flex items-center gap-2 mb-8 md:hidden">
-              <div className="auth-logo-icon-sm">
-                <Brain className="w-5 h-5 text-white" />
-              </div>
-              <span className="font-bold gradient-text">SSFC</span>
+        <Card>
+          <CardBody className="space-y-6">
+            <div>
+              <h2 className="text-xl font-semibold text-neutral-100">Sign in</h2>
+              <p className="text-sm text-neutral-400 mt-1">
+                Access your local research workspace
+              </p>
             </div>
 
-            <div className="mb-8">
-              <h2 className="text-2xl font-bold text-white">Welcome back</h2>
-              <p className="text-sm text-gray-400 mt-1">Sign in to your SSFC dashboard</p>
-            </div>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <Field
+                id="login-email"
+                label="Email address"
+                hint="Format: you@example.com"
+                errorText="Please enter a valid email address."
+              >
+                <Input
+                  id="login-email"
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  required
+                  value={form.email}
+                  onChange={handleChange}
+                  aria-describedby="login-email-hint"
+                />
+              </Field>
 
-            <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Email */}
-              <div className="auth-field-group">
-                <label className="auth-label">Email address</label>
-                <div className="auth-input-wrap">
-                  <Mail className="auth-input-icon" />
-                  <input
-                    id="login-email"
-                    type="email"
-                    name="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    required
-                    value={form.email}
-                    onChange={handleChange}
-                    className="auth-input"
-                  />
-                </div>
-              </div>
-
-              {/* Password */}
-              <div className="auth-field-group">
-                <label className="auth-label">Password</label>
-                <div className="auth-input-wrap">
-                  <Lock className="auth-input-icon" />
-                  <input
+              <Field
+                id="login-password"
+                label="Password"
+                errorText="Password is required."
+              >
+                <div className="relative">
+                  <Input
                     id="login-password"
                     type={showPass ? "text" : "password"}
                     name="password"
                     autoComplete="current-password"
-                    placeholder="••••••••"
+                    placeholder="Enter password"
                     required
+                    hasTrailing
                     value={form.password}
                     onChange={handleChange}
-                    className="auth-input pr-11"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPass((v) => !v)}
-                    className="auth-eye-btn"
-                    tabIndex={-1}
+                    aria-label={showPass ? "Hide password" : "Show password"}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-neutral-400 hover:text-neutral-200"
                   >
                     {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-              </div>
+              </Field>
 
-              {/* Error */}
-              {error && (
-                <div className="auth-error">
-                  <span>{error}</span>
-                </div>
-              )}
+              <ErrorBanner title="Sign in failed" message={error} />
 
-              {/* Submit */}
-              <button
-                id="login-submit"
-                type="submit"
-                disabled={loading}
-                className="btn-primary w-full justify-center py-3 text-sm"
-              >
-                {loading ? (
-                  <span className="spinner-sm" />
-                ) : (
-                  <>
-                    <LogIn className="w-4 h-4" />
-                    Sign In
-                  </>
-                )}
-              </button>
+              <Button id="login-submit" type="submit" disabled={loading} className="w-full">
+                <LogIn className="w-4 h-4" aria-hidden="true" />
+                {loading ? "Signing in..." : "Sign in"}
+              </Button>
             </form>
 
-            <div className="mt-6 text-center">
-              <p className="text-sm text-gray-500">
-                Don't have an account?{" "}
-                <Link to="/signup" className="text-blue-400 hover:text-blue-300 font-semibold transition-colors">
-                  Create one
+            <div className="text-center space-y-2 pt-2 border-t border-neutral-800">
+              <p className="text-sm text-neutral-400">
+                No account yet?{" "}
+                <Link to="/signup" className="text-blue-400 hover:text-blue-300 font-medium">
+                  Create local session
                 </Link>
               </p>
-            </div>
-
-            {/* Demo hint */}
-            <div className="mt-6 p-3 rounded-xl text-center" style={{ background: "rgba(59,130,246,0.06)", border: "1px solid rgba(59,130,246,0.12)" }}>
-              <p className="text-[11px] text-gray-500">
-                <span className="text-blue-400 font-semibold">Demo:</span> Use any email & password to sign in
+              <p className="text-xs text-neutral-500">
+                Demo mode stores your session locally in this browser.
               </p>
             </div>
-          </div>
-        </div>
+          </CardBody>
+        </Card>
       </div>
     </div>
   );

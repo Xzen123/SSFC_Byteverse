@@ -7,17 +7,19 @@ const express = require("express");
 const router = express.Router();
 const postsService = require("../services/postsService");
 
+const TICKER_RE = /^\^?[A-Za-z0-9][A-Za-z0-9.\-]{0,14}$/;
+
 router.get("/:ticker", async (req, res, next) => {
   try {
     const { ticker } = req.params;
-    const { max = 30 } = req.query;
+    const { max = "30" } = req.query;
 
-    // Allow: letters, digits, dots (.NS/.BO suffixes), hyphens (BRK-B) — max 15 chars
-    if (!ticker || !/^[A-Za-z0-9][A-Za-z0-9.\-]{0,14}$/.test(ticker)) {
+    if (!ticker || !TICKER_RE.test(ticker)) {
       return res.status(400).json({ error: "Invalid ticker symbol" });
     }
 
-    const data = await postsService.getAuthorityPosts(ticker.toUpperCase(), parseInt(max));
+    const parsedMax = Math.min(100, Math.max(1, parseInt(max, 10) || 30));
+    const data = await postsService.getAuthorityPosts(ticker.toUpperCase(), parsedMax);
     res.json(data);
   } catch (err) {
     next(err);

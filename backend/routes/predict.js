@@ -14,12 +14,12 @@ router.post("/", async (req, res, next) => {
   try {
     const { ticker, posts, price_history } = req.body;
 
-    if (!ticker) {
+    if (typeof ticker !== "string" || !ticker.trim()) {
       return res.status(400).json({ error: "ticker is required" });
     }
 
     // Call ML service
-    const prediction = await mlService.getPrediction({ ticker, posts, price_history });
+    const prediction = await mlService.getPrediction({ ticker: ticker.trim().toUpperCase(), posts, price_history });
 
     // Try to cache to MongoDB (non-blocking — fails silently if DB is down)
     try {

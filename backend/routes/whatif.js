@@ -11,15 +11,17 @@ router.post("/", async (req, res, next) => {
   try {
     const { scenario, ticker } = req.body;
 
-    if (!scenario || !scenario.trim()) {
+    if (typeof scenario !== "string" || !scenario.trim()) {
       return res.status(400).json({ error: "scenario text is required" });
     }
 
-    if (scenario.length > 2000) {
+    const cleanScenario = scenario.trim();
+    if (cleanScenario.length > 2000) {
       return res.status(400).json({ error: "Scenario too long (max 2000 chars)" });
     }
 
-    const result = await mlService.runWhatIf({ scenario: scenario.trim(), ticker: ticker || "" });
+    const cleanTicker = typeof ticker === "string" ? ticker.trim().toUpperCase() : "";
+    const result = await mlService.runWhatIf({ scenario: cleanScenario, ticker: cleanTicker });
     res.json(result);
   } catch (err) {
     next(err);

@@ -4,14 +4,24 @@
  */
 
 const axios = require("axios");
-
-const ML_URL = process.env.ML_SERVICE_URL || "http://localhost:8000";
+const { ML_URL } = require("./mlConfig");
 
 const mlClient = axios.create({
   baseURL: ML_URL,
   timeout: 90000,
   headers: { "Content-Type": "application/json" },
 });
+
+function buildUpstreamError(err, fallbackMsg) {
+  if (err.response) {
+    const wrapped = new Error(err.response.data?.detail || err.response.data?.error || fallbackMsg);
+    wrapped.statusCode = err.response.status;
+    return wrapped;
+  }
+  const wrapped = new Error(`ML service unreachable: ${err.message}`);
+  wrapped.statusCode = 502;
+  return wrapped;
+}
 
 async function getPrediction({ ticker, posts = null, price_history = null }) {
   try {
@@ -23,10 +33,7 @@ async function getPrediction({ ticker, posts = null, price_history = null }) {
     return resp.data;
   } catch (err) {
     console.error(`[MLService] Prediction error for ${ticker}:`, err.message);
-    if (err.response) {
-      throw new Error(err.response.data?.detail || "ML service error");
-    }
-    throw new Error(`ML service unreachable: ${err.message}`);
+    throw buildUpstreamError(err, "ML service error");
   }
 }
 
@@ -36,7 +43,7 @@ async function getSectorPredictions() {
     return resp.data;
   } catch (err) {
     console.error("[MLService] Sector predictions error:", err.message);
-    throw new Error("Could not fetch sector predictions");
+    throw buildUpstreamError(err, "Could not fetch sector predictions");
   }
 }
 
@@ -46,19 +53,16 @@ async function runWhatIf({ scenario, ticker = "" }) {
     return resp.data;
   } catch (err) {
     console.error("[MLService] What-if simulation error:", err.message);
-    if (err.response) {
-      throw new Error(err.response.data?.detail || "What-if simulation failed");
-    }
-    throw new Error(`ML service unreachable: ${err.message}`);
+    throw buildUpstreamError(err, "What-if simulation failed");
   }
 }
 
 async function getModelStatus() {
   try {
     const resp = await mlClient.get("/predict/model-status");
-    return resp.data;
+    return { ml_online: true, ...resp.data };
   } catch (err) {
-    return { model_trained: false, status: "unavailable" };
+    return { ml_online: false, model_trained: false, status: "unavailable" };
   }
 }
 

@@ -17,23 +17,40 @@ const predictRoutes = require("./routes/predict");
 const whatifRoutes = require("./routes/whatif");
 const searchRoutes = require("./routes/search");
 const errorHandler = require("./middleware/errorHandler");
+const { ML_URL } = require("./services/mlConfig");
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+app.set("trust proxy", 1);
 
 // ── Security & Middleware ─────────────────────────────────────────────────────
 app.use(helmet());
 const _ALLOWED_ORIGINS = (process.env.FRONTEND_URL || "http://localhost:5173")
   .split(",")
-  .map((o) => o.trim())
+  .map((o) => o.trim().replace(/\/+$/, ""))
+  .filter(Boolean)
   .concat(["http://localhost:5174", "http://localhost:5175"]); // Vite fallback ports
+const _ALLOW_VERCEL_PREVIEWS = process.env.ALLOW_VERCEL_PREVIEWS === "true";
+
+function isOriginAllowed(origin) {
+  if (!origin) return true; // same-origin / curl / health checks
+  const clean = origin.trim().replace(/\/+$/, "");
+  if (_ALLOWED_ORIGINS.includes("*") || _ALLOWED_ORIGINS.includes(clean)) return true;
+  if (_ALLOW_VERCEL_PREVIEWS && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(clean)) return true;
+  return _ALLOWED_ORIGINS.some((pattern) => {
+    if (!pattern.includes("*")) return false;
+    const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]+");
+    return new RegExp(`^${escaped}$`, "i").test(clean);
+  });
+}
 
 app.use(
   cors({
     origin: (origin, cb) => {
-      // Allow same-origin / Postman / curl (no origin header) and approved origins
-      if (!origin || _ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
-      cb(new Error(`CORS: origin '${origin}' not allowed`));
+      if (isOriginAllowed(origin)) return cb(null, true);
+      const err = new Error(`CORS: origin '${origin}' not allowed`);
+      err.statusCode = 403;
+      cb(err);
     },
     credentials: true,
   })
@@ -44,7 +61,7 @@ app.use(morgan("dev"));
 // ── Rate Limiting ─────────────────────────────────────────────────────────────
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100,
+  max: 300,
   message: { error: "Too many requests, please try again later." },
 });
 app.use("/api/", limiter);
@@ -82,19 +99,19 @@ app.use(errorHandler);
 const MONGO_URI = process.env.MONGO_URI || "mongodb://localhost:27017/stock_predictor";
 
 mongoose
-  .connect(MONGO_URI)
+  .connect(MONGO_URI, { serverSelectionTimeoutMS: 5000 })
   .then(() => {
     console.log("✅ MongoDB connected");
     app.listen(PORT, () => {
-      console.log(`🚀 SSFC Backend API running at http://localhost:${PORT}`);
-      console.log(`📡 ML Service expected at ${process.env.ML_SERVICE_URL || "http://localhost:8000"}`);
-    });
-  })
-  .catch((err) => {
-    console.warn("⚠️  MongoDB connection failed — running without database:", err.message);
-    app.listen(PORT, () => {
-      console.log(`🚀 SSFC Backend running at http://localhost:${PORT} (no DB)`);
-    });
+    console.log(`🚀 SSFC Backend API running at http://localhost:${PORT}`);
+    console.log(`📡 ML Service configured at ${ML_URL}`);
   });
+})
+.catch((err) => {
+  console.warn("⚠️  MongoDB connection failed — running without database:", err.message);
+  app.listen(PORT, () => {
+    console.log(`🚀 SSFC Backend running at http://localhost:${PORT} (no DB)`);
+  });
+});
 
 module.exports = app;

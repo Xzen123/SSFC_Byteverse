@@ -6,16 +6,16 @@
 const express = require("express");
 const router  = express.Router();
 const axios   = require("axios");
-
-const ML_URL = process.env.ML_SERVICE_URL || "http://localhost:8000";
+const { ML_URL } = require("../services/mlConfig");
 
 router.get("/", async (req, res, next) => {
   try {
     const { q = "", limit = 10 } = req.query;
-    if (!q.trim()) return res.json({ results: [] });
+    if (typeof q !== "string" || !q.trim()) return res.json({ results: [] });
 
+    const boundedLimit = Math.min(20, Math.max(1, Number(limit) || 10));
     const resp = await axios.get(`${ML_URL}/search`, {
-      params: { q: q.trim(), limit: Number(limit) },
+      params: { q: q.trim(), limit: boundedLimit },
       timeout: 6000,
     });
     res.json(resp.data);
